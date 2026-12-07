@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2차 시안 · 원앱 · 게시판 · 배드민턴</title>
+<style>
+  :root { --bg:#FFF8F2; --card:#fff; --ink:#3B2A33; --sub:#8A7680; --line:#F0E4DC; --rose:#E2657A; --rose-soft:#FCE6EA;
+    --gold:#F2B45A; --mint:#4FAE92; --mint-soft:#E2F4EE; --blue:#5b7fd6; --amber:#E2A443; --sky:#4C8FD6; --sky-soft:#E4EFFB; --page:#F4EDE8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif; }
+  .wrap { max-width:1700px; margin:0 auto; padding:32px 28px 48px; }
+  h1 { margin:0 0 6px; font-size:26px; } .lead { color:var(--sub); margin:0 0 22px; font-size:14px; line-height:1.6; }
+  .screens { display:flex; flex-wrap:wrap; gap:28px; }
+  figure { margin:0; width:360px; }
+  figcaption { margin-top:14px; font-size:13px; line-height:1.6; } figcaption > b { font-size:15px; display:block; margin-bottom:4px; }
+  figcaption ul { margin:0; padding-left:18px; color:#5e4b55; }
+  .phone { width:360px; height:760px; border-radius:40px; background:#1f171b; padding:10px; box-shadow:0 18px 40px rgba(59,42,51,.18); }
+  .screen { position:relative; width:100%; height:100%; border-radius:31px; overflow:hidden; background:var(--bg); display:flex; flex-direction:column; }
+  .status { height:34px; flex:none; display:flex; justify-content:space-between; align-items:center; padding:0 22px; font-size:12px; font-weight:700; }
+  .body { flex:1; overflow:hidden; padding:4px 16px 0; }
+  .tabbar { flex:none; height:64px; background:#fff; border-top:1px solid var(--line); display:flex; justify-content:space-around; align-items:center; font-size:10px; color:var(--sub); padding-bottom:6px; }
+  .tabbar div { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:44px; }
+  .tabbar .ic { width:22px; height:22px; border-radius:7px; background:var(--line); }
+  .tabbar .on { color:var(--rose); font-weight:700; } .tabbar .on .ic { background:var(--rose); }
+  .tabbar .plus { width:46px; height:46px; border-radius:50%; background:var(--rose); color:#fff; font-size:28px; font-weight:300; display:flex; align-items:center; justify-content:center; margin-top:-22px; box-shadow:0 6px 14px rgba(226,101,122,.4); }
+  .dot-new { position:relative; } .dot-new::after { content:""; position:absolute; top:-2px; right:8px; width:7px; height:7px; border-radius:50%; background:var(--rose); }
+  .card { background:#fff; border-radius:20px; padding:14px 16px; margin-bottom:10px; box-shadow:0 1px 0 var(--line); }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .muted { color:var(--sub); font-size:12px; } .small { font-size:12px; } .won { font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .bar { height:8px; border-radius:6px; background:var(--line); overflow:hidden; } .bar i { display:block; height:100%; border-radius:6px; }
+  .pill { font-size:11px; padding:3px 8px; border-radius:20px; font-weight:700; white-space:nowrap; display:inline-block; }
+  .me { background:#E8EEFC; color:#4361b8; } .you { background:#FFF0DC; color:#b07418; } .us { background:var(--rose-soft); color:var(--rose); }
+  .top { display:flex; justify-content:space-between; align-items:center; margin:2px 0 12px; } .top h2 { margin:0; font-size:20px; }
+  .label { font-size:12px; font-weight:800; color:var(--sub); margin:14px 2px 8px; }
+  .chips { display:flex; gap:6px; overflow:hidden; margin:0 -16px 10px; padding:0 16px; }
+  .chip { flex:none; font-size:12px; padding:6px 11px; border-radius:20px; background:#fff; border:1px solid var(--line); color:#6b5761; }
+  .chip.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+
+  /* 원앱 홈 */
+  .hello { display:flex; justify-content:space-between; align-items:center; margin:4px 0 10px; } .hello h2 { margin:0; font-size:19px; }
+  .av { width:30px; height:30px; border-radius:50%; color:#fff; font-size:12px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; border:2px solid var(--bg); }
+  .av + .av { margin-left:-8px; }
+  .ddmini { background:linear-gradient(135deg,#E2657A,#EE8E7C); color:#fff; border-radius:20px; padding:14px 16px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:flex-end; }
+  .ddmini .n { font-size:32px; font-weight:900; line-height:1; letter-spacing:-.5px; }
+  .svc { display:flex; align-items:center; gap:12px; }
+  .svc .ico { width:38px; height:38px; border-radius:13px; flex:none; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:900; font-size:15px; }
+  .svc .t { flex:1; min-width:0; } .svc .t b { display:block; font-size:14px; } .svc .t span { font-size:12px; color:var(--sub); }
+  .go { color:#c9b8b0; font-size:18px; }
+  .shuttle { width:18px; height:18px; position:relative; }
+  .shuttle::before { content:""; position:absolute; left:4px; top:0; width:10px; height:11px; background:#fff; clip-path:polygon(0 0,100% 0,72% 100%,28% 100%); opacity:.95; }
+  .shuttle::after { content:""; position:absolute; left:6px; top:10px; width:6px; height:6px; border-radius:50%; background:#fff; }
+  .medal { width:16px; height:16px; border-radius:50%; display:inline-block; vertical-align:-3px; margin-right:3px; }
+  .g { background:#F2B45A; } .s { background:#B8BEC9; } .b { background:#C98A5B; }
+
+  /* + 메뉴 */
+  .dim { position:absolute; inset:0; background:rgba(40,25,32,.42); }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:#fff; border-radius:26px 26px 0 0; padding:12px 18px 22px; }
+  .grab { width:40px; height:5px; border-radius:4px; background:var(--line); margin:0 auto 14px; }
+  .addgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px; }
+  .addgrid div { background:var(--bg); border-radius:18px; padding:14px 6px 12px; text-align:center; font-size:13px; font-weight:700; }
+  .addgrid div .ico { margin:0 auto 8px; width:40px; height:40px; border-radius:14px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:900; }
+  .addgrid .soon { opacity:.45; }
+
+  /* 전체 */
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .tile { background:#fff; border-radius:18px; padding:14px 8px 12px; text-align:center; font-size:12px; font-weight:700; position:relative; }
+  .tile .ico { margin:0 auto 8px; width:42px; height:42px; border-radius:14px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:900; }
+  .tile small { display:block; font-weight:500; color:var(--sub); font-size:10px; margin-top:2px; }
+  .tile .badge { position:absolute; top:8px; right:10px; font-size:10px; background:var(--rose); color:#fff; border-radius:10px; padding:1px 6px; }
+  .tile.soon { opacity:.5; }
+
+  /* 게시판 */
+  .post { background:#fff; border-radius:16px; padding:12px 14px; margin-bottom:8px; position:relative; }
+  .post .h { display:flex; gap:6px; align-items:center; margin-bottom:4px; }
+  .post .tt { font-size:14px; font-weight:800; } .post p { margin:2px 0 8px; font-size:13px; color:#5e4b55; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .post .meta { display:flex; gap:8px; align-items:center; font-size:11px; color:var(--sub); }
+  .post.new::after { content:""; position:absolute; top:14px; right:14px; width:8px; height:8px; border-radius:50%; background:var(--rose); }
+  .pin { background:var(--ink); color:#fff; } .t-decide { background:var(--sky-soft); color:var(--sky); } .t-free { background:#F1ECE8; color:#6b5761; } .t-op { background:#F3EAFB; color:#8a55c9; } .t-info { background:var(--mint-soft); color:#2c7a63; }
+  .decided { background:var(--mint-soft); color:#2c7a63; }
+  .article { background:#fff; border-radius:20px; padding:16px; margin-bottom:10px; }
+  .article h3 { margin:6px 0 6px; font-size:18px; } .article .txt { font-size:14px; line-height:1.65; }
+  .decision { background:var(--sky-soft); border-radius:14px; padding:10px 12px; font-size:13px; margin-top:12px; }
+  .decision b { color:var(--sky); }
+  .acts { display:flex; gap:8px; margin-top:12px; }
+  .acts span { font-size:12px; padding:6px 10px; border-radius:10px; background:var(--bg); font-weight:700; }
+  .cmt { display:flex; gap:8px; margin-bottom:10px; } .cmt .bub { background:#fff; border-radius:4px 16px 16px 16px; padding:9px 12px; font-size:13px; flex:1; }
+  .cmt .bub .muted { display:block; margin-bottom:2px; }
+  .cmt.mine { flex-direction:row-reverse; } .cmt.mine .bub { border-radius:16px 4px 16px 16px; background:#FDEFF1; }
+  .compose { flex:none; background:#fff; border-top:1px solid var(--line); padding:10px 12px 14px; display:flex; gap:8px; align-items:center; }
+  .compose div { flex:1; background:var(--bg); border-radius:20px; padding:10px 14px; font-size:13px; color:var(--sub); }
+  .compose span { color:#fff; background:var(--rose); border-radius:16px; padding:8px 12px; font-size:13px; font-weight:800; }
+
+  /* 배드민턴 */
+  .court { background:linear-gradient(135deg,#2E7D9A,#4C8FD6); color:#fff; border-radius:20px; padding:16px; margin-bottom:10px; position:relative; overflow:hidden; }
+  .court .lines { position:absolute; right:-14px; top:-10px; width:130px; height:150px; border:2px solid rgba(255,255,255,.25); border-radius:4px; }
+  .court .lines::before { content:""; position:absolute; left:0; right:0; top:50%; border-top:2px solid rgba(255,255,255,.25); }
+  .court .lines::after { content:""; position:absolute; top:0; bottom:0; left:50%; border-left:2px solid rgba(255,255,255,.25); }
+  .stats3 { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:12px; position:relative; }
+  .stats3 div { background:rgba(255,255,255,.16); border-radius:12px; padding:8px 10px; } .stats3 b { display:block; font-size:18px; }
+  .stats3 span { font-size:11px; opacity:.9; }
+  .upcoming { border:2px solid var(--sky); }
+  .trn { background:#fff; border-radius:16px; padding:12px 14px; margin-bottom:8px; }
+  .trn .nm { font-size:14px; font-weight:800; } .trn .sub { font-size:11px; color:var(--sub); margin:2px 0 8px; }
+  .ent { display:flex; align-items:center; gap:6px; font-size:12px; padding:4px 0; }
+  .ent .ev { font-weight:800; min-width:74px; }
+  .res { margin-left:auto; font-weight:800; font-size:12px; }
+  .res.w { color:#c58a14; } .res.r { color:#7d8594; } .res.t { color:#a0663b; } .res.o { color:var(--sub); font-weight:600; }
+
+  /* 대회 입력 */
+  .form .fld { background:#fff; border-radius:14px; padding:9px 12px; margin-bottom:8px; }
+  .form .fld span { display:block; font-size:11px; color:var(--sub); font-weight:700; } .form .fld b { font-size:14px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .entry { background:#fff; border-radius:18px; padding:12px; border:2px solid var(--sky-soft); }
+  .entry .lab { font-size:11px; color:var(--sub); font-weight:700; margin:8px 0 5px; }
+  .seg { display:flex; gap:5px; flex-wrap:wrap; } .seg span { font-size:12px; padding:5px 10px; border-radius:10px; background:var(--bg); color:#6b5761; }
+  .seg span.on { background:var(--sky); color:#fff; font-weight:700; }
+  .toggle { display:flex; justify-content:space-between; align-items:center; background:var(--mint-soft); border-radius:12px; padding:8px 10px; margin-top:10px; font-size:12px; font-weight:700; color:#2c7a63; }
+  .sw { width:34px; height:20px; border-radius:12px; background:var(--mint); position:relative; } .sw::after { content:""; position:absolute; right:2px; top:2px; width:16px; height:16px; border-radius:50%; background:#fff; }
+  .addent { text-align:center; font-size:13px; font-weight:700; color:var(--sky); padding:10px; border:2px dashed #cfe0f4; border-radius:14px; margin-top:8px; }
+  .btn { background:var(--rose); color:#fff; text-align:center; padding:13px; border-radius:16px; font-weight:800; font-size:15px; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>2차 시안 · 하나의 앱 안에 우리 둘의 모든 것</h1>
+  <p class="lead">디자이너 · 카피라이터 작업 / 근거: docs/04-2차-기획서.md, 05-2차-설계서.md<br>
+    색은 1차 그대로(로즈 · 민트 · 크림)에 <b>배드민턴만 코트 블루</b>를 더했어요. 이름(지민·도윤)·대회·금액은 모두 <b>예시</b>예요. 오늘 = 2026년 12월 7일 (월).</p>
+
+  <div class="screens">
+
+    <!-- ① 원앱 홈 -->
+    <figure><div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="body">
+        <div class="hello"><div><div class="muted">우리 둘</div><h2>지민 ♥ 도윤</h2></div><div><span class="av" style="background:#5b7fd6">지</span><span class="av" style="background:#E2A443">도</span></div></div>
+        <div class="ddmini"><div><div class="small" style="opacity:.9">결혼식까지</div><div class="n">D-705</div></div><div class="small" style="text-align:right;opacity:.95">2028년 11월 11일 (토)<br>만난 지 +1,024일</div></div>
+        <div class="card upcoming"><div class="svc"><div class="ico" style="background:var(--sky)"><div class="shuttle"></div></div>
+          <div class="t"><b>이번 주 토요일 · 겨울 혼복 리그</b><span>12월 12일 (토) · 혼복 30대 C조 · 둘이 같이</span></div><span class="go">›</span></div></div>
+        <div class="card"><div class="svc"><div class="ico" style="background:#8a55c9">글</div>
+          <div class="t"><b>게시판 새 글 2</b><span>도윤: "신혼여행 어디로 갈까?" 외 1</span></div><span class="go">›</span></div></div>
+        <div class="card"><div class="row"><b style="font-size:14px">결혼 자금</b><span class="muted">34% · 2,400만 원</span></div>
+          <div class="bar" style="margin-top:8px"><i style="width:34%;background:var(--mint)"></i></div>
+          <div class="muted" style="margin-top:6px">매달 200만 원씩 모으면 딱 맞아요</div></div>
+        <div class="card"><div class="row"><b style="font-size:14px">12월 지출</b><span class="won">457,700원</span></div>
+          <div class="muted" style="margin-top:4px">여행 250,000 · 배드민턴 120,000 · 식비 57,000 외</div></div>
+        <div class="card"><div class="row"><span class="small"><span class="medal s"></span><b>준우승</b> · 혼복 30대 C조</span><span class="muted">11월 28일 (토)</span></div></div>
+      </div>
+      <div class="tabbar"><div class="on"><span class="ic"></span>홈</div><div><span class="ic"></span>가계부</div><div><span class="plus">+</span></div><div class="dot-new"><span class="ic"></span>게시판</div><div><span class="ic"></span>전체</div></div>
+    </div></div>
+    <figcaption><b>① 원앱 홈</b><ul>
+      <li>서비스마다 요약 카드 한 장 — 누르면 그 서비스로</li>
+      <li>다가오는 대회는 테두리로 강조 (이번 주면 맨 위)</li>
+      <li>탭은 홈 · 가계부 · + · 게시판 · 전체, 서비스가 늘어도 그대로</li></ul></figcaption></figure>
+
+    <!-- ② + 메뉴 -->
+    <figure><div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="body" style="opacity:.55"><div class="hello"><div><div class="muted">우리 둘</div><h2>지민 ♥ 도윤</h2></div></div><div class="ddmini"><div class="n">D-705</div></div><div class="card" style="height:80px"></div></div>
+      <div class="dim"></div>
+      <div class="sheet"><div class="grab"></div>
+        <b style="font-size:17px">무엇을 남길까요?</b>
+        <div class="addgrid">
+          <div><div class="ico" style="background:var(--rose)">₩</div>지출·수입</div>
+          <div><div class="ico" style="background:var(--mint)">저</div>저축</div>
+          <div><div class="ico" style="background:var(--sky)"><div class="shuttle"></div></div>대회</div>
+          <div><div class="ico" style="background:#8a55c9">글</div>게시판 글</div>
+          <div class="soon"><div class="ico" style="background:#C98A5B">사</div>사진 <span class="muted">3차</span></div>
+          <div class="soon"><div class="ico" style="background:#8FA37A">계</div>계획 <span class="muted">4차</span></div>
+        </div>
+        <p class="muted" style="text-align:center;margin:14px 0 0">자주 쓰는 순서로 자동 정렬돼요</p>
+      </div>
+    </div></div>
+    <figcaption><b>② + 버튼 = 무엇을 남길까요?</b><ul>
+      <li>어느 화면에서든 한 번에 기록 시작</li>
+      <li>지출을 고르면 1차의 입력 시트가 그대로 열림</li>
+      <li>아직 안 만든 서비스는 흐리게 "3차" 표시</li></ul></figcaption></figure>
+
+    <!-- ③ 전체 -->
+    <figure><div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="body">
+        <div class="top"><h2>전체</h2><span class="muted">설정</span></div>
+        <div class="label">돈</div>
+        <div class="grid3">
+          <div class="tile"><div class="ico" style="background:var(--rose)">₩</div>가계부<small>12월 457,700원</small></div>
+          <div class="tile"><div class="ico" style="background:var(--mint)">저</div>결혼 자금<small>34%</small></div>
+        </div>
+        <div class="label">우리</div>
+        <div class="grid3">
+          <div class="tile"><span class="badge">2</span><div class="ico" style="background:#8a55c9">글</div>게시판<small>새 글 2</small></div>
+          <div class="tile soon"><div class="ico" style="background:#C98A5B">앨</div>앨범<small>3차</small></div>
+          <div class="tile soon"><div class="ico" style="background:#8FA37A">계</div>계획<small>4차</small></div>
+        </div>
+        <div class="label">취미</div>
+        <div class="grid3">
+          <div class="tile"><div class="ico" style="background:var(--sky)"><div class="shuttle"></div></div>배드민턴<small>올해 14회 출전</small></div>
+        </div>
+        <div class="card" style="margin-top:16px"><div class="svc"><div class="ico" style="background:#A39A9E">설</div><div class="t"><b>설정</b><span>이름 · 결혼 날짜 · 초대 · 홈 카드 순서</span></div><span class="go">›</span></div></div>
+      </div>
+      <div class="tabbar"><div><span class="ic"></span>홈</div><div><span class="ic"></span>가계부</div><div><span class="plus">+</span></div><div class="dot-new"><span class="ic"></span>게시판</div><div class="on"><span class="ic"></span>전체</div></div>
+    </div></div>
+    <figcaption><b>③ 전체 (서비스 모음)</b><ul>
+      <li>돈 · 우리 · 취미로 묶어서, 새 서비스는 칸 하나만 추가</li>
+      <li>타일마다 지금 상태를 한 줄로</li>
+      <li>결혼 후에도 그대로 쓸 수 있는 구조</li></ul></figcaption></figure>
+
+    <!-- ④ 게시판 목록 -->
+    <figure><div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="body">
+        <div class="top"><h2>우리 게시판</h2><span class="muted">결정 모아 보기</span></div>
+        <div class="chips"><span class="chip on">전체</span><span class="chip">자유</span><span class="chip">의견</span><span class="chip">정해야 할 것</span><span class="chip">정보</span></div>
+        <div class="post"><div class="h"><span class="pill pin">고정</span><span class="pill t-info">정보</span></div>
+          <div class="tt">대회 나갈 때 챙길 것</div><p>라켓 2개, 여분 그립, 셔틀콕 한 통, 무릎 보호대, 바나나…</p>
+          <div class="meta"><span class="pill me">지민</span><span>11월 20일</span><span>댓글 3</span></div></div>
+        <div class="post new"><div class="h"><span class="pill t-decide">정해야 할 것</span></div>
+          <div class="tt">신혼여행 어디로 갈까?</div><p>후보: 발리, 하와이, 스위스. 각자 이유 적어 보자!</p>
+          <div class="meta"><span class="pill you">도윤</span><span>오늘 08:12</span><span>댓글 1</span></div></div>
+        <div class="post new"><div class="h"><span class="pill t-op">의견</span></div>
+          <div class="tt">대회 매주 나가는 거 괜찮을까</div><p>참가비가 이번 달만 12만 원이라 한 달에 두 번으로 줄이면…</p>
+          <div class="meta"><span class="pill you">도윤</span><span>어제</span><span>댓글 0</span></div></div>
+        <div class="post"><div class="h"><span class="pill t-decide">정해야 할 것</span><span class="pill decided">정했어요</span></div>
+          <div class="tt">웨딩박람회 언제 갈까</div><p>→ 1월 둘째 주 일요일로 정함</p>
+          <div class="meta"><span class="pill me">지민</span><span>12월 1일</span><span>댓글 5</span></div></div>
+        <div class="post"><div class="h"><span class="pill t-free">자유</span></div>
+          <div class="tt">오늘 혼복 진짜 잘했다</div><p>마지막 랠리 내가 받아 낸 거 봤어?</p>
+          <div class="meta"><span class="pill me">지민</span><span>11월 28일</span><span>댓글 2</span></div></div>
+      </div>
+      <div class="tabbar"><div><span class="ic"></span>홈</div><div><span class="ic"></span>가계부</div><div><span class="plus">+</span></div><div class="on"><span class="ic"></span>게시판</div><div><span class="ic"></span>전체</div></div>
+    </div></div>
+    <figcaption><b>④ 게시판 목록</b><ul>
+      <li>원하는 글은 <b>맨 위에 고정</b> (요청의 "올리기")</li>
+      <li>상대가 쓴 새 글·댓글은 빨간 점</li>
+      <li>"정해야 할 것"은 정하면 결론이 목록에 바로 보임</li></ul></figcaption></figure>
+
+    <!-- ⑤ 글 + 댓글 -->
+    <figure><div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="body">
+        <div class="top"><span style="font-size:20px">‹</span><span class="muted">고정 · 고치기</span></div>
+        <div class="article"><div><span class="pill t-decide">정해야 할 것</span> <span class="pill you">도윤</span> <span class="muted">오늘 08:12</span></div>
+          <h3>신혼여행 어디로 갈까?</h3>
+          <div class="txt">후보: 발리, 하와이, 스위스.<br>각자 가고 싶은 이유랑 걱정되는 점 적어 보자! 예산은 둘이 합쳐 800만 원 안쪽이면 좋겠어.</div>
+          <div class="decision"><b>아직 안 정했어요</b> · 정하면 결론을 한 줄로 남겨 주세요</div>
+          <div class="acts"><span>정했어요</span><span>맨 위 고정</span></div></div>
+        <div class="label">댓글 2</div>
+        <div class="cmt mine"><span class="av" style="background:#5b7fd6">지</span><div class="bub"><span class="muted">지민 · 09:30</span>난 발리! 대회 끝나고 바로 가도 덜 피곤할 것 같아. 스위스는 너무 비싸지 않을까?</div></div>
+        <div class="cmt"><span class="av" style="background:#E2A443">도</span><div class="bub"><span class="muted">도윤 · 09:41</span>좋아, 발리랑 하와이 비행시간·가격 비교해서 다시 올릴게</div></div>
+      </div>
+      <div class="compose"><div>댓글 남기기…</div><span>등록</span></div>
+    </div></div>
+    <figcaption><b>⑤ 글과 댓글</b><ul>
+      <li>내 댓글은 오른쪽, 짝꿍 댓글은 왼쪽 — 대화처럼</li>
+      <li>"정했어요"를 누르면 결론 한 줄 입력</li>
+      <li>고치기·지우기는 쓴 사람만, 지워도 되돌리기 가능</li></ul></figcaption></figure>
+
+    <!-- ⑥ 배드민턴 -->
+    <figure><div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="body">
+        <div class="top"><h2>배드민턴</h2><span class="muted">2026년 ▾</span></div>
+        <div class="court"><div class="lines"></div>
+          <div class="small" style="opacity:.9;position:relative">올해 우리 기록</div>
+          <div style="font-size:15px;font-weight:800;margin-top:2px;position:relative"><span class="medal g"></span>1 · <span class="medal s"></span>3 · <span class="medal b"></span>2</div>
+          <div class="stats3"><div><span>출전</span><b>14회</b></div><div><span>입상</span><b>6번</b></div><div><span>참가비</span><b>63만 원</b></div></div></div>
+        <div class="label">다가오는 대회</div>
+        <div class="trn upcoming"><div class="row"><span class="nm">겨울 혼복 리그</span><span class="pill" style="background:var(--sky-soft);color:var(--sky)">D-5</span></div>
+          <div class="sub">12월 12일 (토) · 시민체육관</div>
+          <div class="ent"><span class="ev">혼복 30 C</span><span class="pill us">둘이 같이</span><span class="res o">참가비 40,000</span></div></div>
+        <div class="label">지난 대회</div>
+        <div class="trn"><div class="nm">구청장배 생활체육 대회</div><div class="sub">12월 5일 (토) · 구민체육센터</div>
+          <div class="ent"><span class="ev">혼복 30 C</span><span class="pill us">둘이 같이</span><span class="res t"><span class="medal b"></span>3위</span></div>
+          <div class="ent"><span class="ev">여복 30 D</span><span class="pill me">지민</span><span class="muted">with 서연</span><span class="res o">8강</span></div></div>
+        <div class="trn"><div class="nm">한강 클럽 오픈</div><div class="sub">11월 28일 (토) · 한강체육관</div>
+          <div class="ent"><span class="ev">혼복 30 C</span><span class="pill us">둘이 같이</span><span class="res r"><span class="medal s"></span>준우승</span></div>
+          <div class="ent"><span class="ev">남복 30 C</span><span class="pill you">도윤</span><span class="muted">with 민호</span><span class="res o">예선 탈락</span></div></div>
+      </div>
+      <div class="tabbar"><div><span class="ic"></span>홈</div><div><span class="ic"></span>가계부</div><div><span class="plus">+</span></div><div><span class="ic"></span>게시판</div><div class="on"><span class="ic"></span>전체</div></div>
+    </div></div>
+    <figcaption><b>⑥ 배드민턴 대회</b><ul>
+      <li>맨 위에 올해 메달 · 출전 · 입상 · 참가비 합계</li>
+      <li>대회 하나에 종목 여러 개 (둘이 혼복, 각자 여복·남복)</li>
+      <li>다가오는 대회는 D-day 와 함께 위에</li></ul></figcaption></figure>
+
+    <!-- ⑦ 대회 기록 입력 -->
+    <figure><div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="body form">
+        <div class="top"><span style="font-size:20px">×</span><b>대회 기록</b><span class="muted">저장</span></div>
+        <div class="fld"><span>대회명</span><b>구청장배 생활체육 대회</b></div>
+        <div class="two"><div class="fld"><span>날짜</span><b>12월 5일 (토)</b></div><div class="fld"><span>장소</span><b>구민체육센터</b></div></div>
+        <div class="label" style="margin-top:10px">출전 종목</div>
+        <div class="entry">
+          <div class="lab">누가</div><div class="seg"><span>지민</span><span>도윤</span><span class="on">둘이 같이</span></div>
+          <div class="lab">종목 · 연령대 · 급수</div><div class="seg"><span>남복</span><span>여복</span><span class="on">혼복</span><span style="margin-left:6px">30대 ▾</span><span>C조 ▾</span></div>
+          <div class="lab">결과</div><div class="seg"><span>우승</span><span>준우승</span><span class="on">3위</span><span>8강</span><span>16강</span><span>예선 탈락</span><span>아직</span></div>
+          <div class="row" style="margin-top:10px"><span class="small" style="color:var(--sub);font-weight:700">참가비</span><b>40,000원</b></div>
+          <div class="toggle"><span>가계부에도 지출로 남기기 · 배드민턴</span><span class="sw"></span></div>
+        </div>
+        <div class="addent">+ 종목 추가 (여복 · 남복 따로 나갔다면)</div>
+        <div class="btn">기록하기</div>
+      </div>
+    </div></div>
+    <figcaption><b>⑦ 대회 기록 입력</b><ul>
+      <li>대회 정보는 위에 한 번, 아래에 종목을 여러 개</li>
+      <li>참가비는 <b>가계부에도 자동 기록</b> (켜고 끌 수 있음)</li>
+      <li>대회 전에 미리 적고, 결과는 끝난 뒤 "아직" → 결과로</li></ul></figcaption></figure>
+
+  </div>
+</div>
+</body>
+</html>

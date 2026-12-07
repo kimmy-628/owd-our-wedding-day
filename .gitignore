@@ -1,0 +1,9 @@
+# 실제 대회 스크린샷(다른 선수 실명 포함)은 공개 저장소에 올리지 않아요
+wedding-app/tests/ocr/sample-*.png
+wedding-app/tests/ocr/sample-*.jpg
+# 배포용 설정(실제 Supabase 주소·키)은 따로 보관
+deploy/
+*.zip
+node_modules/
+__pycache__/
+.DS_Store

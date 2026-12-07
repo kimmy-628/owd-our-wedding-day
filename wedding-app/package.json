@@ -1,0 +1,13 @@
+{
+  "name": "wedding-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "우리의 결혼 준비 — 둘이 같이 쓰는 가계부 · D-DAY · 결혼 자금 (PWA, 빌드 없음)",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000 --directory web",
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:sql": "tests/sql/run.sh",
+    "test:e2e": "python3 tests/e2e/couple_flow.py"
+  }
+}

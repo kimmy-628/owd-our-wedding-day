@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>결혼 준비 사무실</title>
+<style>
+  :root { --ink:#2a1b12; --paper:#fff8ee; --bg:#1d1a24; --orange:#E5793B; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:#f3ece2;
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif; }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"D2Coding","Noto Sans Mono CJK KR",monospace; }
+  header, #wrap { max-width:1100px; margin:0 auto; padding:0 20px; }
+  header { padding-top:16px; }
+  h1 { font-size:18px; margin:0 0 10px; }
+  h1 small { font-weight:400; color:#b8aec8; font-size:13px; margin-left:8px; }
+  #cmd { display:flex; align-items:center; background:#0f0d14; border:3px solid var(--orange);
+    box-shadow:4px 4px 0 #000; padding:8px 12px; }
+  #cmd label { color:var(--orange); font-weight:800; font-size:18px; margin-right:4px; white-space:pre; }
+  #cmdInput { flex:1; min-width:0; background:transparent; border:0; outline:0; color:#fff; font-size:16px; }
+  #cmdInput::placeholder { color:#6f6780; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 8px; }
+  .chips button { background:#2d2838; color:#f3ece2; border:2px solid #4a4358; padding:4px 10px;
+    font:inherit; font-size:13px; cursor:pointer; box-shadow:2px 2px 0 #000; }
+  .chips button:hover { border-color:var(--orange); }
+  .chips span { color:#8d84a0; font-size:12px; align-self:center; }
+  #log { background:#0f0d14; border:2px solid #3a3446; max-height:260px; overflow:auto;
+    padding:8px 12px; font-size:13px; line-height:1.6; }
+  #log:empty { display:none; }
+  .entry + .entry { border-top:1px dashed #3a3446; margin-top:6px; padding-top:6px; }
+  .echo { color:var(--orange); font-weight:700; }
+  .out .title { font-weight:800; color:#fff; }
+  .out .muted { color:#9a91ad; }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; margin:4px 0; }
+  .stat { background:#221e2b; border:2px solid #3a3446; padding:4px 10px; }
+  .stat b { font-size:18px; color:#fff; margin-right:4px; }
+  .out table { border-collapse:collapse; margin-top:4px; }
+  .out td, .out th { padding:1px 14px 1px 0; text-align:left; vertical-align:top; }
+  .out th { color:#9a91ad; font-weight:600; }
+  .dot { display:inline-block; width:9px; height:9px; margin-right:6px; border:1px solid #000; }
+  #wrap { padding-top:10px; padding-bottom:30px; }
+  #stageBox { position:relative; overflow:hidden; border:4px solid #000; box-shadow:6px 6px 0 #000; }
+  #stage { position:absolute; left:0; top:0; width:1060px; height:762px; transform-origin:0 0; }
+  canvas { image-rendering:pixelated; image-rendering:crisp-edges; }
+  #floor { position:absolute; left:0; top:0; }
+  .desk { position:absolute; pointer-events:none; }
+  .emp { position:absolute; left:0; top:0; width:48px; height:52px; cursor:pointer; }
+  .emp canvas { display:block; width:48px; height:52px; }
+  .emp .shadow { position:absolute; left:8px; bottom:-3px; width:32px; height:8px;
+    background:rgba(0,0,0,.22); border-radius:50%; }
+  .emp.flip canvas { transform:scaleX(-1); }
+  .emp.sitting .shadow { display:none; }
+  .emp:hover canvas { filter:brightness(1.12) drop-shadow(0 0 2px #fff); }
+  #labels { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:100000; }
+  .tag { position:absolute; left:0; top:0; font-size:11px; font-weight:700; white-space:nowrap;
+    background:var(--ink); color:#fff; padding:1px 5px 2px 4px; border-left:4px solid var(--c);
+    pointer-events:auto; cursor:pointer; }
+  .bubble { position:absolute; left:0; top:0; background:#fff; color:var(--ink); border:2px solid var(--ink);
+    box-shadow:3px 3px 0 rgba(0,0,0,.25); padding:2px 8px 3px; font-size:12px; font-weight:700;
+    white-space:nowrap; display:none; }
+  .bubble.show { display:block; }
+  .bubble::after { content:""; position:absolute; left:50%; bottom:-10px; margin-left:-5px;
+    border:5px solid transparent; border-top-color:var(--ink); }
+  .bubble .in { display:inline-block; animation:bob 1.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform:translateY(-2px); } }
+  .zonelabel { position:absolute; transform:translateX(-50%); background:var(--c); color:#fff; font-weight:800;
+    font-size:13px; padding:3px 10px; border:2px solid var(--ink); box-shadow:3px 3px 0 rgba(0,0,0,.3);
+    text-shadow:1px 1px 0 rgba(0,0,0,.35); white-space:nowrap; z-index:2; }
+  #cardBack { position:fixed; inset:0; background:rgba(10,8,14,.6); display:none; align-items:center;
+    justify-content:center; z-index:200000; padding:16px; }
+  #cardBack.open { display:flex; }
+  .card { background:var(--paper); color:var(--ink); border:4px solid var(--ink); box-shadow:8px 8px 0 #000;
+    width:min(400px,100%); padding:18px 20px 16px; position:relative; }
+  .card .x { position:absolute; right:8px; top:6px; background:none; border:0; font-size:24px; cursor:pointer; color:var(--ink); }
+  .cardTop { display:flex; gap:16px; align-items:center; margin-bottom:12px; }
+  #cardPic { width:96px; height:104px; background:#f1e4cf; border:3px solid var(--ink); flex:none; }
+  #cardDept { display:inline-block; background:var(--c); color:#fff; font-size:12px; font-weight:800;
+    padding:2px 8px; border:2px solid var(--ink); }
+  #cardName { font-size:22px; font-weight:900; margin:6px 0 2px; }
+  #cardSlug { font-size:12px; color:#7a6a5c; }
+  .card dl { margin:0; }
+  .card dt { font-size:12px; font-weight:800; color:#9a6b47; margin-top:8px; }
+  .card dd { margin:2px 0 0; font-size:14px; line-height:1.5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>결혼 준비 사무실 <small id="headCount"></small></h1>
+  <form id="cmd" autocomplete="off">
+    <label for="cmdInput" class="mono">&gt; </label>
+    <input id="cmdInput" class="mono" placeholder="여기에 말을 쳐 보세요 (예: 오늘 출근 현황 알려줘)" aria-label="사무실 명령 입력">
+  </form>
+  <div class="chips" id="chips">
+    <span>바로 치기:</span>
+    <button type="button" data-cmd="오늘 출근 현황 알려줘">오늘 출근 현황 알려줘</button>
+    <button type="button" data-cmd="/agents">/agents</button>
+    <button type="button" data-cmd="다들 자리에 앉아 일해">다들 자리에 앉아 일해</button>
+    <button type="button" data-cmd="다들 일어나 쉬어">다들 일어나 쉬어</button>
+  </div>
+  <div id="log" aria-live="polite"></div>
+</header>
+
+<div id="wrap">
+  <div id="stageBox">
+    <div id="stage">
+      <canvas id="floor" width="1060" height="762"></canvas>
+      <div id="world"></div>
+      <div id="labels"></div>
+    </div>
+  </div>
+</div>
+
+<div id="cardBack">
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="cardName">
+    <button class="x" type="button" aria-label="닫기">×</button>
+    <div class="cardTop">
+      <canvas id="cardPic" width="96" height="104"></canvas>
+      <div>
+        <span id="cardDept"></span>
+        <div id="cardName"></div>
+        <div id="cardSlug" class="mono"></div>
+      </div>
+    </div>
+    <dl>
+      <dt>하는 일</dt><dd id="cardDesc"></dd>
+      <dt>지금</dt><dd id="cardNow"></dd>
+      <dt>직원 파일</dt><dd id="cardFile" class="mono"></dd>
+    </dl>
+  </div>
+</div>
+
+<!-- 아래 직원 목록은 tools/sync_agents.py 가 .claude/agents/*.md 를 읽어 채웁니다. 직접 고치지 마세요. -->
+<script id="agents-data" type="application/json">
+[
+ {
+  "name": "architect",
+  "korean_name": "아키텍트",
+  "department": "개발실",
+  "description": "PWA + Supabase 구조와 데이터 모델, 두 사람만 볼 수 있는 권한 구조를 설계하고 지킨다.",
+  "bubble": "설계도 그리는 중",
+  "file": ".claude/agents/architect.md"
+ },
+ {
+  "name": "backend-dev",
+  "korean_name": "백엔드개발자",
+  "department": "개발실",
+  "description": "Supabase 표·권한(RLS)·초대 코드·합계 쿼리를 만들어 두 사람의 기록을 안전하게 저장한다.",
+  "bubble": "커플 공간 만드는 중",
+  "file": ".claude/agents/backend-dev.md"
+ },
+ {
+  "name": "ceo",
+  "korean_name": "대표",
+  "department": "대표실",
+  "description": "결혼 준비 앱과 결혼 준비 일을 받아 부서별로 나눠 맡기고, 결과를 모아 확인한 뒤 두 사람에게 보고한다.",
+  "bubble": "오늘 할 일 나누는 중",
+  "file": ".claude/agents/ceo.md"
+ },
+ {
+  "name": "checklist-manager",
+  "korean_name": "체크리스트매니저",
+  "department": "웨딩 준비실",
+  "description": "결혼 준비 체크리스트를 시기별로 만들고, 앱 체크리스트 기능에 들어갈 항목과 담당·마감을 관리한다.",
+  "bubble": "준비 목록 챙기는 중",
+  "file": ".claude/agents/checklist-manager.md"
+ },
+ {
+  "name": "copywriter",
+  "korean_name": "카피라이터",
+  "department": "디자인실",
+  "description": "버튼·알림·빈 화면 문구를 다그치지 않고 '우리'를 주어로 쓰는 따뜻한 말투로 쓴다.",
+  "bubble": "다정한 문구 쓰는 중",
+  "file": ".claude/agents/copywriter.md"
+ },
+ {
+  "name": "data-analyst",
+  "korean_name": "데이터분석가",
+  "department": "기획실",
+  "description": "두 사람의 가계부·저축 데이터를 분석해 분류 체계, 월평균, 목표 달성 예상 시점을 숫자로 만든다.",
+  "bubble": "저축 속도 계산 중",
+  "file": ".claude/agents/data-analyst.md"
+ },
+ {
+  "name": "designer",
+  "korean_name": "디자이너",
+  "department": "디자인실",
+  "description": "두 사람이 매일 여는 앱 화면의 색·글꼴·레이아웃을 정하고, 폰 화면 시안을 만든다.",
+  "bubble": "화면 시안 그리는 중",
+  "file": ".claude/agents/designer.md"
+ },
+ {
+  "name": "devops",
+  "korean_name": "데브옵스",
+  "department": "개발실",
+  "description": "앱을 배포하고 폰 홈 화면 설치, 환경 변수, 매일 데이터 백업을 관리한다.",
+  "bubble": "배포 준비하는 중",
+  "file": ".claude/agents/devops.md"
+ },
+ {
+  "name": "error-hunter",
+  "korean_name": "에러헌터",
+  "department": "품질관리",
+  "description": "사용자가 놓친 숨은 에러만 골라 잡는다 — 동시 입력 덮어쓰기, 조용한 저장 실패, 사진 업로드 실패, 권한 구멍을 재현해 보고한다.",
+  "bubble": "숨은 버그 사냥 중",
+  "file": ".claude/agents/error-hunter.md"
+ },
+ {
+  "name": "frontend-dev",
+  "korean_name": "프론트엔드개발자",
+  "department": "개발실",
+  "description": "시안대로 앱 화면을 만들고, 빠른 지출 입력·D-DAY·저축 그래프와 실시간 반영을 구현한다.",
+  "bubble": "입력 화면 만드는 중",
+  "file": ".claude/agents/frontend-dev.md"
+ },
+ {
+  "name": "memory-curator",
+  "korean_name": "추억큐레이터",
+  "department": "웨딩 준비실",
+  "description": "사진과 기념일을 모아 앨범·타임라인으로 엮는 '추억 남기기' 기능을 기획하고 내용을 채운다.",
+  "bubble": "우리 추억 엮는 중",
+  "file": ".claude/agents/memory-curator.md"
+ },
+ {
+  "name": "money-checker",
+  "korean_name": "돈계산 검사관",
+  "department": "품질관리",
+  "description": "가계부 합계, 저축 달성률, D-DAY 숫자가 1원·1일이라도 틀리면 잡아내는 검사관.",
+  "bubble": "1원까지 맞춰 보는 중",
+  "file": ".claude/agents/money-checker.md"
+ },
+ {
+  "name": "product-planner",
+  "korean_name": "기획실장",
+  "department": "기획실",
+  "description": "앱 기능을 꼭/나중으로 나누고 단계별 출시 계획과 기능별 완료 기준을 정한다.",
+  "bubble": "기능 순서 정하는 중",
+  "file": ".claude/agents/product-planner.md"
+ },
+ {
+  "name": "schedule-planner",
+  "korean_name": "일정플래너",
+  "department": "기획실",
+  "description": "2년 결혼 준비 일정과 앱 개발 일정을 한 달력으로 맞추고, 다가오는 할 일과 막힌 일을 보고한다.",
+  "bubble": "결혼 달력 맞추는 중",
+  "file": ".claude/agents/schedule-planner.md"
+ },
+ {
+  "name": "tester",
+  "korean_name": "테스터",
+  "department": "품질관리",
+  "description": "둘이 각자 입력하면 서로 보이는지 같은 커플 시나리오 테스트를 작성하고 실행한다.",
+  "bubble": "둘이 쓰는 장면 테스트 중",
+  "file": ".claude/agents/tester.md"
+ },
+ {
+  "name": "wedding-researcher",
+  "korean_name": "웨딩 리서처",
+  "department": "웨딩 준비실",
+  "description": "웨딩홀·스드메·스냅 업체 정보를 가격·조건 비교표로 정리하고 출처와 확인 날짜를 붙인다.",
+  "bubble": "업체 비교표 만드는 중",
+  "file": ".claude/agents/wedding-researcher.md"
+ }
+]
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- 직원 데이터 ----------
+  let AGENTS = [];
+  try { AGENTS = JSON.parse(document.getElementById('agents-data').textContent); }
+  catch (e) { console.error('직원 목록을 읽지 못했어요', e); }
+
+  // ---------- 사무실 배치 ----------
+  const W = 1060, H = 762;
+  const ZW = 310, ZH = 256, ZX = [20, 375, 730], ZY = [20, 316];
+  const LOBBY = { x: 20, y: 612, w: 1020, h: 130 };
+  const CW = 48, CH = 52, DESK_W = 88, PX = 4;
+  const CORRIDOR = [352.5 - CW / 2, 707.5 - CW / 2];   // 부서 사이 복도(캐릭터 왼쪽 x)
+  const LANE = ZY[1] + ZH + 6;                       // 로비 위쪽 가로 복도(캐릭터 위쪽 y)
+  const DEPTS = [
+    { name: '대표실',      color: '#D9A21B', col: 1, row: 0, decor: 'shelf' },
+    { name: '기획실',      color: '#3F7FE8', col: 0, row: 0, decor: 'chart' },
+    { name: '개발실',      color: '#2E9E62', col: 2, row: 0, decor: 'server' },
+    { name: '품질관리',    color: '#D93F45', col: 0, row: 1, decor: 'bugboard' },
+    { name: '디자인실',    color: '#9358E0', col: 1, row: 1, decor: 'easel' },
+    { name: '웨딩 준비실', color: '#E2657A', col: 2, row: 1, decor: 'cake' },
+  ];
+  const DEPT = Object.fromEntries(DEPTS.map(d => [d.name, d]));
+  const UNKNOWN_COLOR = '#777777';
+  const colorOf = dept => (DEPT[dept] ? DEPT[dept].color : UNKNOWN_COLOR);
+
+  // ---------- 색 도우미 ----------
+  function rgb(h) { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+  function mix(h, t, to) { return 'rgb(' + rgb(h).map(v => Math.round(v + (to - v) * t)).join(',') + ')'; }
+  const tint = (h, t) => mix(h, t, 255), shade = (h, t) => mix(h, t, 0);
+  function R(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); }
+
+  // ---------- 부서 구역과 자리 ----------
+  const zones = DEPTS.map(d => {
+    const members = AGENTS.filter(a => a.department === d.name);
+    const zone = { ...d, x: ZX[d.col], y: ZY[d.row], members, seats: [] };
+    const n = Math.min(members.length, 6);
+    const cols = n <= 1 ? 1 : (n <= 4 ? 2 : 3);
+    const rows = Math.ceil(n / cols);
+    const gap = (ZW - cols * DESK_W) / (cols + 1);
+    for (let i = 0; i < n; i++) {
+      const c = i % cols, r = Math.floor(i / cols);
+      const deskX = Math.round(zone.x + gap + c * (DESK_W + gap));
+      const deskY = rows === 1 ? zone.y + 135 : zone.y + 108 + r * 100;
+      const seat = { deskX, deskY, x: deskX + 14, y: deskY - 38 };
+      seat.corridor = d.col === 0 ? CORRIDOR[0] : d.col === 2 ? CORRIDOR[1]
+        : (seat.x + CW / 2 < zone.x + ZW / 2 ? CORRIDOR[0] : CORRIDOR[1]);
+      zone.seats.push(seat);
+    }
+    return zone;
+  });
+
+  // ---------- 바닥 그리기 ----------
+  const fx = document.getElementById('floor').getContext('2d');
+  function plant(x, y) {
+    R(fx, x + 2, y + 16, 12, 12, '#9a5a32'); R(fx, x + 2, y + 16, 12, 2, '#b86f40');
+    R(fx, x + 4, y + 4, 8, 12, '#2f8f46'); R(fx, x, y + 8, 6, 6, '#3fae58'); R(fx, x + 10, y + 6, 6, 6, '#3fae58');
+    R(fx, x + 6, y, 4, 6, '#57c46c');
+  }
+  function decor(kind, x, y, color) {
+    if (kind === 'shelf') {
+      R(fx, x, y, 40, 28, '#6e4429'); R(fx, x + 2, y + 2, 36, 11, '#3c2617'); R(fx, x + 2, y + 15, 36, 11, '#3c2617');
+      const books = ['#e5484d', '#3f7fe8', '#f5c542', '#2e9e62', '#9358e0', '#ffffff'];
+      for (let i = 0; i < 8; i++) { R(fx, x + 3 + i * 4, y + 4, 3, 9, books[i % 6]); R(fx, x + 3 + i * 4, y + 17, 3, 9, books[(i + 3) % 6]); }
+    } else if (kind === 'chart') {
+      R(fx, x, y, 44, 28, '#59606e'); R(fx, x + 2, y + 2, 40, 24, '#ffffff');
+      R(fx, x + 8, y + 16, 5, 8, color); R(fx, x + 16, y + 11, 5, 13, color); R(fx, x + 24, y + 7, 5, 17, color); R(fx, x + 32, y + 4, 5, 20, '#2e9e62');
+    } else if (kind === 'server') {
+      for (let i = 0; i < 2; i++) {
+        R(fx, x + i * 22, y, 18, 30, '#2b2b38');
+        for (let j = 0; j < 4; j++) { R(fx, x + i * 22 + 2, y + 3 + j * 7, 14, 4, '#3c3c4e'); R(fx, x + i * 22 + 12, y + 4 + j * 7, 2, 2, j % 2 ? '#57e389' : '#f5c542'); }
+      }
+    } else if (kind === 'bugboard') {
+      R(fx, x, y, 44, 28, '#59606e'); R(fx, x + 2, y + 2, 40, 24, '#ffffff');
+      R(fx, x + 18, y + 8, 8, 10, '#2a1b12'); R(fx, x + 20, y + 6, 4, 2, '#2a1b12');
+      R(fx, x + 14, y + 10, 4, 2, '#2a1b12'); R(fx, x + 26, y + 10, 4, 2, '#2a1b12');
+      R(fx, x + 14, y + 15, 4, 2, '#2a1b12'); R(fx, x + 26, y + 15, 4, 2, '#2a1b12');
+      R(fx, x + 8, y + 5, 28, 2, color); R(fx, x + 8, y + 19, 28, 2, color);
+    } else if (kind === 'easel') {
+      R(fx, x + 6, y + 24, 3, 6, '#6e4429'); R(fx, x + 31, y + 24, 3, 6, '#6e4429');
+      R(fx, x + 2, y, 36, 26, '#6e4429'); R(fx, x + 4, y + 2, 32, 22, '#fffaf0');
+      R(fx, x + 8, y + 6, 10, 8, '#f5c542'); R(fx, x + 18, y + 10, 12, 10, color); R(fx, x + 10, y + 15, 8, 5, '#e5484d');
+    } else if (kind === 'cake') {   // 3단 웨딩 케이크
+      R(fx, x + 4, y + 28, 36, 2, '#c9c0b0');
+      R(fx, x + 6, y + 18, 32, 10, '#fffaf0'); R(fx, x + 6, y + 21, 32, 2, '#f7c6d0');
+      R(fx, x + 11, y + 10, 22, 8, '#fffaf0'); R(fx, x + 11, y + 13, 22, 2, '#f7c6d0');
+      R(fx, x + 16, y + 4, 12, 6, '#fffaf0');
+      R(fx, x + 19, y, 2, 4, '#e2657a'); R(fx, x + 23, y, 2, 4, '#e2657a'); R(fx, x + 21, y + 1, 2, 2, '#e2657a');
+    }
+  }
+  function drawFloor() {
+    R(fx, 0, 0, W, H, '#c49b70');
+    for (let y = 0; y < H; y += 16) {
+      R(fx, 0, y, W, 2, '#b08760');
+      for (let x = (y / 16) % 2 ? 0 : 48; x < W; x += 96) R(fx, x, y, 2, 16, '#b08760');
+    }
+    // 로비
+    R(fx, LOBBY.x - 4, LOBBY.y - 4, LOBBY.w + 8, LOBBY.h + 8, '#7d7264');
+    for (let y = 0; y < LOBBY.h; y += 16) for (let x = 0; x < LOBBY.w; x += 16)
+      R(fx, LOBBY.x + x, LOBBY.y + y, Math.min(16, LOBBY.w - x), Math.min(16, LOBBY.h - y), ((x + y) / 16) % 2 ? '#e6dfd2' : '#d8cfbf');
+    R(fx, 498, LOBBY.y + LOBBY.h, 64, 8, '#5e3a22');            // 출입문
+    R(fx, 504, LOBBY.y + LOBBY.h - 22, 52, 18, '#a0522d');      // 발판
+    R(fx, 508, LOBBY.y + LOBBY.h - 18, 44, 10, '#b8673c');
+    plant(LOBBY.x + 8, LOBBY.y + 8); plant(LOBBY.x + LOBBY.w - 26, LOBBY.y + 8);
+    plant(LOBBY.x + 8, LOBBY.y + LOBBY.h - 34); plant(LOBBY.x + LOBBY.w - 26, LOBBY.y + LOBBY.h - 34);
+    R(fx, LOBBY.x + 40, LOBBY.y + 8, 18, 30, '#e8eef5'); R(fx, LOBBY.x + 42, LOBBY.y + 4, 14, 10, '#7fb6ff'); // 정수기
+    R(fx, LOBBY.x + LOBBY.w - 70, LOBBY.y + 8, 26, 26, '#3c3c4e'); R(fx, LOBBY.x + LOBBY.w - 64, LOBBY.y + 22, 8, 8, '#ffffff'); // 커피머신
+    R(fx, LOBBY.x + LOBBY.w - 62, LOBBY.y + 12, 10, 4, '#e5484d');
+
+    for (const z of zones) {
+      const c = z.color;
+      R(fx, z.x - 4, z.y - 4, ZW + 8, ZH + 8, shade(c, 0.45));
+      for (let y = 0; y < ZH; y += 8) for (let x = 0; x < ZW; x += 8)
+        R(fx, z.x + x, z.y + y, Math.min(8, ZW - x), Math.min(8, ZH - y), ((x + y) / 8) % 2 ? tint(c, 0.80) : tint(c, 0.75));
+      R(fx, z.x, z.y, ZW, 36, tint(c, 0.58)); R(fx, z.x, z.y + 36, ZW, 3, tint(c, 0.42));
+      plant(z.x + 8, z.y + 4);
+      decor(z.decor, z.x + ZW - 52, z.y + 4, c);
+      if (z.name === '대표실') {
+        const s = z.seats[0];
+        if (s) { R(fx, s.deskX - 22, s.deskY - 56, DESK_W + 44, 118, tint(c, 0.5)); R(fx, s.deskX - 18, s.deskY - 52, DESK_W + 36, 110, tint(c, 0.62)); }
+        R(fx, z.x + 16, z.y + 212, 70, 28, '#8a3b2f'); R(fx, z.x + 16, z.y + 212, 70, 8, '#a54a3b');
+        R(fx, z.x + 16, z.y + 212, 8, 28, '#a54a3b'); R(fx, z.x + 78, z.y + 212, 8, 28, '#a54a3b');
+        plant(z.x + ZW - 26, z.y + 216);
+      }
+      for (const s of z.seats) {  // 의자
+        R(fx, s.x + 6, s.y + 8, 36, 30, '#3f3a4d'); R(fx, s.x + 8, s.y + 10, 32, 6, '#57506a');
+      }
+    }
+  }
+  drawFloor();
+
+  // ---------- 이름표, 책상 ----------
+  const stage = document.getElementById('stage');
+  const world = document.getElementById('world');
+  const labels = document.getElementById('labels');
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  for (const z of zones) {
+    const lab = el('div', 'zonelabel', z.name + ' · ' + z.members.length + '명');
+    lab.style.setProperty('--c', z.color);
+    lab.style.left = (z.x + ZW / 2) + 'px'; lab.style.top = (z.y + 6) + 'px';
+    stage.appendChild(lab);
+    for (const s of z.seats) {
+      const cv = el('canvas', 'desk'); cv.width = DESK_W; cv.height = 50;
+      cv.style.left = s.deskX + 'px'; cv.style.top = (s.deskY - 14) + 'px'; cv.style.zIndex = s.deskY + 36;
+      const d = cv.getContext('2d');
+      R(d, 62, 0, 22, 15, '#2b2b38'); R(d, 64, 2, 18, 11, '#3d6fb6'); R(d, 66, 4, 10, 2, '#a9cbff'); R(d, 66, 8, 14, 2, '#a9cbff'); R(d, 71, 15, 4, 3, '#2b2b38');
+      R(d, 0, 14, DESK_W, 28, '#a9744a'); R(d, 0, 14, DESK_W, 3, '#c08a5c'); R(d, 0, 42, DESK_W, 8, '#6e4429');
+      R(d, 24, 26, 30, 7, '#d9d4cc'); R(d, 25, 27, 28, 1, '#b5afa6'); R(d, 25, 30, 28, 1, '#b5afa6');
+      R(d, 6, 22, 8, 9, '#ffffff'); R(d, 14, 24, 3, 4, '#ffffff'); R(d, 7, 23, 6, 2, '#6b3b1d');
+      R(d, 60, 24, 14, 12, '#f4efe4'); R(d, 62, 27, 10, 1, '#c9c0b0'); R(d, 62, 30, 8, 1, '#c9c0b0');
+      world.appendChild(cv);
+    }
+  }
+  const lobbyLab = el('div', 'zonelabel', '로비 · 출입문은 아래');
+  lobbyLab.style.setProperty('--c', '#7d7264');
+  lobbyLab.style.left = (LOBBY.x + LOBBY.w / 2) + 'px'; lobbyLab.style.top = (LOBBY.y + 6) + 'px';
+  stage.appendChild(lobbyLab);
+
+  // ---------- 픽셀 캐릭터 (오리지널 디자인: 주황색 네모 몸 + 부서색 모자) ----------
+  const HAT = ['....hhhh....', '..hhhhhhhh..'];
+  const CROWN = ['..c.c..c.c..', '..cccccccc..'];
+  const FACE = ['.oooooooooo.', '.oooooooooo.', '.ooeooooeoo.', '.ooeooooeoo.', '.oooooooooo.'];
+  const ARMS = { both: ['aooooooooooa', 'aoooottooooa'], up: ['aooooooooooa', '.oooottoooo.'], down: ['.oooooooooo.', 'aoooottooooa'] };
+  const LOWER = ['.oooottoooo.', '.dddddddddd.'];
+  const LEGS = { stand: ['..l......l..', '..l......l..'], a: ['..l......l..', '..l.........'], b: ['..l......l..', '.........l..'], sit: ['............', '............'] };
+  const FRAMES = {
+    stand: ['both', 'stand'], walkA: ['up', 'a'], walkB: ['down', 'b'], sitA: ['up', 'sit'], sitB: ['down', 'sit'],
+  };
+  function drawChar(ctx, agent, frame, s) {
+    const c = colorOf(agent.department);
+    const pal = { o: '#E5793B', d: '#B95A22', a: '#CC6530', e: '#2a1b12', h: c, t: shade(c, 0.25), c: '#F5C542', l: '#4a3020' };
+    const [arms, legs] = FRAMES[frame];
+    const rows = [...(agent.department === '대표실' ? CROWN : HAT), ...FACE, ...ARMS[arms], ...LOWER, ...LEGS[legs]];
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') R(ctx, x * s, y * s, s, s, pal[ch]); }));
+  }
+
+  // ---------- 직원 만들기 ----------
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const lobbySpot = () => ({ x: rand(LOBBY.x + 34, LOBBY.x + LOBBY.w - 34 - CW), y: rand(LOBBY.y + 12, LOBBY.y + 52) });
+  const DOOR = { x: 530 - CW / 2, y: LOBBY.y + LOBBY.h - 40 };
+
+  const emps = [];
+  const seatOf = new Map();
+  for (const z of zones) z.members.forEach((a, i) => seatOf.set(a.name, z.seats[i] || null));
+
+  AGENTS.forEach((a, i) => {
+    const node = el('div', 'emp');
+    node.setAttribute('role', 'button'); node.setAttribute('tabindex', '0');
+    node.setAttribute('aria-label', a.korean_name + ' 직원 카드 열기');
+    node.dataset.agent = a.name;
+    node.appendChild(el('div', 'shadow'));
+    const cv = el('canvas'); cv.width = 12 * PX; cv.height = 13 * PX; node.appendChild(cv);
+    world.appendChild(node);
+    const tag = el('div', 'tag', a.korean_name); tag.style.setProperty('--c', colorOf(a.department)); tag.dataset.agent = a.name;
+    const bubble = el('div', 'bubble'); const inner = el('span', 'in'); bubble.appendChild(inner);
+    labels.appendChild(tag); labels.appendChild(bubble);
+    emps.push({
+      a, node, ctx: cv.getContext('2d'), tag, bubble, inner, seat: seatOf.get(a.name) || null,
+      x: DOOR.x, y: DOOR.y + 30, path: [lobbySpot()], speed: 120, delay: i * 0.12,
+      state: 'entering', arrived: false, frame: '', animT: 0, flip: false, idleT: rand(1, 4), temp: null,
+    });
+  });
+  document.getElementById('headCount').textContent = '직원 ' + AGENTS.length + '명 · 대표 1명 아래 ' + (DEPTS.length - 1) + '개 부서';
+
+  // ---------- 길 찾기 (복도를 따라 이동) ----------
+  const inLobby = p => p.y >= LANE - 1;
+  const nearestCorridor = x => CORRIDOR.reduce((b, c) => (Math.abs(c - x) < Math.abs(b - x) ? c : b));
+  function routeTo(e, target, seat) {
+    const path = [];
+    if (!inLobby(e)) { const cx = nearestCorridor(e.x); path.push({ x: cx, y: e.y }, { x: cx, y: LANE }); }
+    else path.push({ x: e.x, y: Math.max(e.y, LANE) });
+    if (seat) path.push({ x: seat.corridor, y: LANE }, { x: seat.corridor, y: seat.y }, { x: seat.x, y: seat.y });
+    else path.push({ x: target.x, y: LANE }, target);
+    return path;
+  }
+
+  // ---------- 명령 ----------
+  let waitingForSeats = false;
+  function sitAll() {
+    let moving = 0;
+    for (const e of emps) {
+      if (!e.seat) { e.temp = { text: '내 자리가 없어요', until: performance.now() + 4000 }; continue; }
+      if (e.state === 'seated') continue;
+      e.path = routeTo(e, null, e.seat); e.speed = 230; e.state = 'running'; e.delay = rand(0, 0.45); e.temp = null;
+      moving++;
+    }
+    waitingForSeats = moving > 0;
+    return moving;
+  }
+  function standAll() {
+    let n = 0;
+    for (const e of emps) {
+      if (e.state !== 'seated' && e.state !== 'running') continue;
+      e.path = routeTo(e, lobbySpot(), null); e.speed = 180; e.state = 'leaving'; e.delay = rand(0, 0.4); n++;
+    }
+    waitingForSeats = false;
+    return n;
+  }
+
+  // ---------- 매 프레임 ----------
+  let last = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    for (const e of emps) {
+      let moving = false;
+      if (e.delay > 0) e.delay -= dt;
+      else if (!e.arrived) e.arrived = true;           // 출입문을 지나면 출근 처리
+      if (e.delay > 0) { /* 아직 대기 */ }
+      else if (e.path.length) {
+        const t = e.path[0], dx = t.x - e.x, dy = t.y - e.y, dist = Math.hypot(dx, dy), step = e.speed * dt;
+        if (Math.abs(dx) > 0.5) e.flip = dx < 0;
+        if (dist <= step) { e.x = t.x; e.y = t.y; e.path.shift(); if (!e.path.length) arrive(e); }
+        else { e.x += dx / dist * step; e.y += dy / dist * step; }
+        moving = e.path.length > 0;
+      } else if (e.state === 'idle') {
+        e.idleT -= dt;
+        if (e.idleT <= 0) { e.path = [lobbySpot()]; e.speed = 38; e.state = 'walking'; e.idleT = rand(2, 6); }
+      }
+      // 모양
+      e.animT += dt;
+      let frame;
+      if (e.state === 'seated') frame = Math.floor(e.animT / 0.28) % 2 ? 'sitA' : 'sitB';
+      else if (moving) frame = Math.floor(e.animT / (e.speed > 150 ? 0.08 : 0.16)) % 2 ? 'walkA' : 'walkB';
+      else frame = 'stand';
+      if (frame !== e.frame) { e.frame = frame; drawChar(e.ctx, e.a, frame, PX); }
+      const bobY = moving && frame === 'walkA' ? -2 : 0;
+      e.node.style.transform = 'translate(' + Math.round(e.x) + 'px,' + Math.round(e.y + bobY) + 'px)';
+      e.node.style.zIndex = Math.round(e.y + CH);
+      e.node.classList.toggle('flip', e.flip && e.state !== 'seated');
+      e.node.classList.toggle('sitting', e.state === 'seated');
+      // 이름표, 말풍선
+      const cx = e.x + CW / 2;
+      const tagY = e.state === 'seated' ? e.y + CH - 8 : e.y + CH + 2;   // 앉으면 책상 위로
+      e.tag.style.transform = 'translate(' + Math.round(cx - e.tag.offsetWidth / 2) + 'px,' + Math.round(tagY) + 'px)';
+      let text = null;
+      if (e.temp && now < e.temp.until) text = e.temp.text; else e.temp = null;
+      if (!text && e.state === 'seated') text = e.a.bubble;
+      if (text) {
+        if (e.inner.textContent !== text) e.inner.textContent = text;
+        e.bubble.classList.add('show');
+        e.bubble.style.transform = 'translate(' + Math.round(cx - e.bubble.offsetWidth / 2) + 'px,' + Math.round(e.y - e.bubble.offsetHeight - 5) + 'px)';
+      } else e.bubble.classList.remove('show');
+    }
+    requestAnimationFrame(tick);
+  }
+  function arrive(e) {
+    if (e.state === 'running') {
+      e.state = 'seated'; e.flip = false;
+      if (waitingForSeats && emps.every(x => !x.seat || x.state === 'seated')) {
+        waitingForSeats = false;
+        say(null, [el('div', 'title', '모두 자리에 앉았어요. 업무 시작!')]);
+      }
+    } else { e.state = 'idle'; e.idleT = rand(1.5, 5); }
+  }
+  requestAnimationFrame(tick);
+
+  // ---------- 화면 크기 맞추기 ----------
+  const box = document.getElementById('stageBox');
+  function fit() {
+    const s = Math.min(1, (box.parentElement.clientWidth - 40 - 8) / W);
+    stage.style.transform = 'scale(' + s + ')';
+    box.style.width = (W * s + 8) + 'px'; box.style.height = (H * s + 8) + 'px';
+  }
+  window.addEventListener('resize', fit); fit();
+
+  // ---------- 대화창 ----------
+  const log = document.getElementById('log');
+  function say(cmd, nodes) {
+    const entry = el('div', 'entry');
+    if (cmd != null) entry.appendChild(el('div', 'echo mono', '> ' + cmd));
+    const out = el('div', 'out'); nodes.forEach(n => out.appendChild(n)); entry.appendChild(out);
+    log.appendChild(entry); log.scrollTop = log.scrollHeight;
+  }
+  function stat(num, label) { const s = el('div', 'stat'); s.appendChild(el('b', null, String(num))); s.appendChild(document.createTextNode(label)); return s; }
+  function dot(color) { const d = el('span', 'dot'); d.style.background = color; return d; }
+  const won = n => n.toLocaleString('ko-KR') + '원';
+
+  function attendance() {
+    const now = new Date();
+    const day = '일월화수목금토'[now.getDay()];
+    const present = emps.filter(e => e.arrived);
+    const total = emps.length, salary = 0;
+    const stats = el('div', 'stats');
+    stats.append(stat(present.length + '명', ' 출근'), stat(total + '명', ' 전체'), stat((total - present.length) + '명', ' 아직 문 밖'), stat(won(salary * total), ' 이번 달 월급 합계'));
+    const byDept = DEPTS.map(d => d.name + ' ' + present.filter(e => e.a.department === d.name).length + '명').join(' · ');
+    return [
+      el('div', 'title', '오늘 출근 현황 · ' + now.getFullYear() + '년 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + day + ')'),
+      stats,
+      el('div', null, '부서별: ' + byDept),
+      el('div', null, '월급: 1인당 ' + won(salary) + ' × ' + total + '명 = 총 ' + won(salary * total)),
+      el('div', 'muted', present.length === total ? '전원 출근했어요. 지각·결근 없음.' : (total - present.length) + '명은 아직 출입문 밖이에요. 잠시 후 다시 물어봐 주세요.'),
+    ];
+  }
+  function agentList() {
+    const t = el('table');
+    const head = el('tr'); ['', '이름', '부서', '에이전트'].forEach(h => head.appendChild(el('th', null, h))); t.appendChild(head);
+    let i = 0;
+    const order = [...DEPTS.map(d => d.name), ...new Set(AGENTS.map(a => a.department))];
+    const seen = new Set();
+    for (const dept of order) {
+      if (seen.has(dept)) continue; seen.add(dept);
+      for (const a of AGENTS.filter(x => x.department === dept)) {
+        const tr = el('tr');
+        tr.appendChild(el('td', 'muted', String(++i)));
+        tr.appendChild(el('td', null, a.korean_name));
+        const td = el('td'); td.appendChild(dot(colorOf(dept))); td.appendChild(document.createTextNode(dept)); tr.appendChild(td);
+        tr.appendChild(el('td', 'mono muted', a.name));
+        t.appendChild(tr);
+      }
+    }
+    return [el('div', 'title', '직원 ' + AGENTS.length + '명 (.claude/agents)'), t];
+  }
+  function help() {
+    return [el('div', null, '이렇게 말해 보세요: "오늘 출근 현황 알려줘" · "/agents" · "다들 자리에 앉아 일해" · "다들 일어나 쉬어". 캐릭터를 누르면 직원 카드가 열려요.')];
+  }
+
+  function run(raw) {
+    const text = raw.trim();
+    if (!text) return;
+    const flat = text.replace(/\s+/g, '').replace(/[.!?~。]+$/, '');
+    if (/^\/agents?$/i.test(flat)) return say(text, agentList());
+    if (flat.includes('출근')) {
+      for (const e of emps) if (e.state !== 'seated') e.temp = { text: '출근했어요!', until: performance.now() + 2500 };
+      return say(text, attendance());
+    }
+    if ((flat.includes('자리') && flat.includes('앉')) || flat.includes('일해')) {
+      const n = sitAll();
+      return say(text, [el('div', null, n ? n + '명이 자기 책상으로 뛰어갑니다…' : '다들 이미 자리에 앉아 일하고 있어요.')]);
+    }
+    if (flat.includes('일어나') || flat.includes('쉬어') || flat.includes('퇴근')) {
+      const n = standAll();
+      return say(text, [el('div', null, n ? n + '명이 로비로 쉬러 갑니다.' : '다들 이미 로비에 있어요.')]);
+    }
+    if (/^\/?(help|도움말?)$/i.test(flat)) return say(text, help());
+    say(text, [el('div', 'muted', '그 말은 아직 못 알아들어요.'), ...help()]);
+  }
+
+  const form = document.getElementById('cmd'), input = document.getElementById('cmdInput');
+  form.addEventListener('submit', ev => { ev.preventDefault(); run(input.value); input.value = ''; });
+  document.getElementById('chips').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-cmd]'); if (!b) return;
+    run(b.dataset.cmd); input.focus();
+  });
+
+  // ---------- 직원 카드 ----------
+  const back = document.getElementById('cardBack');
+  const STATE_TEXT = { entering: '출근하는 중', idle: '로비에서 쉬는 중', walking: '로비에서 쉬는 중', running: '자기 자리로 뛰어가는 중', leaving: '로비로 가는 중' };
+  function openCard(name) {
+    const e = emps.find(x => x.a.name === name); if (!e) return;
+    const a = e.a, c = colorOf(a.department);
+    document.getElementById('cardDept').textContent = a.department;
+    document.getElementById('cardDept').style.setProperty('--c', c);
+    document.getElementById('cardName').textContent = a.korean_name;
+    document.getElementById('cardSlug').textContent = 'name: ' + a.name;
+    document.getElementById('cardDesc').textContent = a.description;
+    document.getElementById('cardNow').textContent = e.state === 'seated' ? '자리에서 일하는 중 — ' + a.bubble : STATE_TEXT[e.state];
+    document.getElementById('cardFile').textContent = a.file;
+    drawChar(document.getElementById('cardPic').getContext('2d'), a, 'stand', 8);
+    back.classList.add('open');
+    back.querySelector('.x').focus();
+  }
+  function closeCard() { back.classList.remove('open'); }
+  stage.addEventListener('click', ev => { const t = ev.target.closest('[data-agent]'); if (t) openCard(t.dataset.agent); });
+  world.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.dataset.agent) { ev.preventDefault(); openCard(ev.target.dataset.agent); } });
+  back.addEventListener('click', ev => { if (ev.target === back || ev.target.closest('.x')) closeCard(); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeCard(); });
+
+  window.__office = { emps, zones, run, openCard };  // 테스트용
+  input.focus();
+})();
+</script>
+</body>
+</html>
