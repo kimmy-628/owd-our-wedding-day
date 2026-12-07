@@ -1,6 +1,6 @@
 // 앱 껍데기(화면 파일)만 저장해 두고, 돈 기록은 항상 서버에서 새로 받는다.
 // 파일을 고쳐 배포할 때마다 VERSION 을 올리면 폰의 앱도 새 버전으로 바뀐다.
-const VERSION = 'owd-v2.7.2';
+const VERSION = 'owd-v2.7.3';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './src/styles.css', './src/app.js', './src/config.js',
   './src/lib/money.js', './src/lib/dates.js', './src/lib/savings.js', './src/lib/ledger.js',

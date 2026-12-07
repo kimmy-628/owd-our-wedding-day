@@ -60,3 +60,9 @@ test('처음 설치 파일(setup_all.sql)이 migrations 를 모두 담고 있음
   const all = readFileSync(new URL('../../supabase/setup_all.sql', import.meta.url), 'utf8');
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) assert.ok(all.includes(readFileSync(new URL(f, dir), 'utf8')), `${f} 가 빠졌어요 — python3 tools/make_setup.py`);
 });
+test('앱 버전 표시와 오프라인 저장 버전이 같음', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { APP_VERSION } = await import('../../web/src/ui/views.js');
+  const sw = readFileSync(new URL('../../web/sw.js', import.meta.url), 'utf8');
+  assert.ok(sw.includes(`'owd-v${APP_VERSION}'`), 'web/sw.js 의 VERSION 을 APP_VERSION 과 맞춰 주세요');
+});

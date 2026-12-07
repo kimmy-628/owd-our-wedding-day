@@ -329,6 +329,9 @@ export const FONTS = [
 ];
 
 // ── 설정 ──
+/** 앱 버전 — web/sw.js 의 VERSION 과 같아야 해요 (검사로 확인) */
+export const APP_VERSION = '2.7.3';
+
 export function settings(d, st, { demo, email }) {
   const p = people(d.space);
   const c = d.space.couple;
@@ -368,6 +371,7 @@ export function settings(d, st, { demo, email }) {
       <button class="btn small ghost danger" data-act="reset-demo">${st.confirmReset ? '정말 지울까요? 한 번 더 누르세요' : '체험 데이터 지우기'}</button></div></div>`
     : `<div class="section-title">계정</div>
       <div class="card"><p class="muted">${esc(email || '')}</p><button class="btn small ghost" data-act="logout">로그아웃</button></div>`}
+    <p class="muted small center" data-test="app-version">OWD 앱 버전 ${APP_VERSION}</p>
     <div class="section-title">폰에 앱으로 설치하기</div>
     <div class="card small">
       <p><b>아이폰</b> · Safari 로 열고 아래 공유 버튼 → '홈 화면에 추가'</p>

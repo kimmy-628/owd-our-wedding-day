@@ -1,0 +1,12 @@
+# Netlify 가 GitHub 저장소에서 앱을 올릴 때 쓰는 설정
+# - 앱 폴더: wedding-app/web (빌드 과정 없음)
+# - config.js 는 Netlify 환경 변수(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)로 채워요. 저장소에는 키를 넣지 않아요.
+[build]
+  base = "wedding-app"
+  publish = "web"
+  command = "node tools/make_config.mjs"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
