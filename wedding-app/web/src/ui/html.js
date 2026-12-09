@@ -12,7 +12,8 @@ export function josa(word, a, b) {
   return code % 28 ? a : b;
 }
 
-export const PAYER_COLORS = ['#5b7fd6', '#E2A443'];
+// 0 = 공간을 만든 사람(민) 노랑, 1 = 초대받은 사람(재민) 파랑
+export const PAYER_COLORS = ['#E0A21B', '#4F7DDB'];
 export const TOGETHER_COLOR = '#E2657A';
 
 /** 색 코드만 통과 (DB 에도 같은 검사가 있지만 화면에서도 한 번 더) */

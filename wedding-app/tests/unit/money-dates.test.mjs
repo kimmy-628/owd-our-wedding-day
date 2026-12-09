@@ -104,3 +104,16 @@ test('함께 모은 비율은 합이 항상 100%', async () => {
   assert.deepEqual(splitPercent([0, 0]), [0, 0]);
   for (const v of [[3, 7], [1, 999_999], [123_457, 876_543], [1, 1, 1]]) assert.equal(splitPercent(v).reduce((a, b) => a + b), 100);
 });
+import { formatBaek } from '../../web/src/lib/money.js';
+test('결혼 자금 백만 원 단위', () => {
+  assert.equal(formatBaek(24_000_000), '24백만 원');
+  assert.equal(formatBaek(24_100_000), '24.1백만 원');
+  assert.equal(formatBaek(24_150_000), '약 24.1백만 원');   // 5만 원은 줄이면서 버려짐 → "약"
+  assert.equal(formatBaek(2_000_000), '2백만 원');
+  assert.equal(formatBaek(70_000_000), '70백만 원');
+  assert.equal(formatBaek(100_000_000), '1억 원');
+  assert.equal(formatBaek(124_000_000), '1억 2,400만 원');
+  assert.equal(formatBaek(124_005_000), '약 1억 2,400만 원');
+  assert.equal(formatBaek(500_000), '50만 원');
+  assert.equal(formatBaek(0), '0원');
+});

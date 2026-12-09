@@ -6,7 +6,8 @@ import { LocalStore } from './data/local-store.js';
 import { SupabaseStore } from './data/supabase-store.js';
 import { AuthError, NetworkError, ConflictError } from './data/errors.js';
 import * as V from './ui/views.js';
-import { openEntrySheet, openSavingSheet, openAddMenu, openPostSheet, openTournamentSheet, openProductSheet, openCategorySheet, openEventSheet, openInvestSheet } from './ui/sheets.js';
+import { openEntrySheet, openSavingSheet, openAddMenu, openPostSheet, openTournamentSheet, openProductSheet, openCategorySheet, openEventSheet, openInvestSheet, openPhotoViewer } from './ui/sheets.js';
+import { shrinkPhoto, groupByMonth, MAX_PICK } from './lib/photos.js';
 import * as O from './ui/owd-views.js';
 import { toast } from './ui/toast.js';
 import { esc } from './ui/html.js';
@@ -18,7 +19,7 @@ const cloud = Boolean(CONFIG.supabaseUrl && CONFIG.supabaseAnonKey);
 const store = cloud
   ? new SupabaseStore({ url: CONFIG.supabaseUrl, anonKey: CONFIG.supabaseAnonKey, storage: local })
   : new LocalStore({ storage: local, tabStorage: tab });
-const ROUTES = ['home', 'ledger', 'board', 'all', 'savings', 'badminton', 'settings', 'calendar'];
+const ROUTES = ['home', 'ledger', 'board', 'all', 'savings', 'badminton', 'settings', 'calendar', 'album'];
 const DETAIL = /^(post|tourney)-([A-Za-z0-9-]+)$/;   // #post-<id>, #tourney-<id>
 
 const state = {
@@ -82,13 +83,13 @@ async function refresh({ force = false } = {}) {
     const [nFrom, nTo] = monthRange(monthOf(t));
     const from = [mFrom, nFrom, weekStart(t)].sort()[0];
     const to = [mTo, nTo].sort()[1];
-    const [txs, savings, invite, posts, comments, seen, tournaments, products, retros, events, investments] = await Promise.all([
+    const [txs, savings, invite, posts, comments, seen, tournaments, products, retros, events, investments, photos] = await Promise.all([
       store.listTransactions(from, to),
       store.listSavings(),
       space.members.length < 2 ? store.currentInvite() : Promise.resolve(null),
-      store.listPosts(), store.listComments(), store.listSeen(), store.listTournaments(), store.listProducts(), store.listRetros(), store.listEvents(), store.listInvestments(),
+      store.listPosts(), store.listComments(), store.listSeen(), store.listTournaments(), store.listProducts(), store.listRetros(), store.listEvents(), store.listInvestments(), store.listPhotos(),
     ]);
-    const data = { space, txs, savings, invite, posts, comments, seen, tournaments, products, retros, events, investments, today: t };
+    const data = { space, txs, savings, invite, posts, comments, seen, tournaments, products, retros, events, investments, photos, today: t };
     const sig = JSON.stringify(data);
     const wasOffline = state.offline;
     state.offline = false;
@@ -163,6 +164,7 @@ function render() {
         badminton: () => O.badminton(d, state),
         tourney: () => O.tourney(d, state.param),
         calendar: () => O.calendar(d, state),
+        album: () => O.album(d, state),
       };
       body = `${V.banners({ demo: !cloud, offline: state.offline, space: d.space, persistent: local.persistent })}
         ${V.appbar(state.route, O.unreadOf(d))}<main class="view" data-route="${state.route}${state.param ? '-' + state.param : ''}">${views[state.route]()}</main>${V.tabbar(state.route, O.unreadOf(d))}`;
@@ -175,6 +177,42 @@ function render() {
   const nv = root.querySelector('.view');
   if (nv && keepScroll) nv.scrollTop = keepScroll;
   if (state.phase === 'app' && state.route === 'post') markSeen(state.param);
+  if (state.phase === 'app') hydratePhotos(root);
+}
+
+/** 화면의 작은 그림 칸(img[data-photo])에 사진 주소 채우기 */
+function hydratePhotos(el) {
+  const imgs = [...el.querySelectorAll('img[data-photo]')];
+  if (!imgs.length || typeof store.photoUrls !== 'function') return;
+  store.photoUrls([...new Set(imgs.map((i) => i.dataset.photo))]).then((m) => {
+    for (const img of imgs) if (m[img.dataset.photo] && img.src !== m[img.dataset.photo]) img.src = m[img.dataset.photo];
+  }).catch(() => {});
+}
+
+/** 사진 고르기 → 폰에서 줄이고 → 올리기 (한 장씩, 실패한 건 건너뛰고 알려 줌) */
+function pickPhotos() {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = 'image/*'; input.multiple = true;
+  input.addEventListener('change', async () => {
+    const files = [...input.files].filter((f) => /^image\//.test(f.type));
+    if (!files.length) return;
+    const pick = files.slice(0, MAX_PICK);
+    if (files.length > MAX_PICK) toast(`한 번에 ${MAX_PICK}장까지 올릴 수 있어요. 앞의 ${MAX_PICK}장만 올릴게요`);
+    if (state.route !== 'album') location.hash = '#album';
+    let ok = 0, bad = 0;
+    for (const [n, f] of pick.entries()) {
+      state.uploading = `사진 올리는 중 ${n + 1}/${pick.length}…`; render();
+      try {
+        const s = await shrinkPhoto(f);
+        await store.addPhoto({ ...s, taken_on: today(new Date(f.lastModified || Date.now())) });
+        ok++;
+      } catch (er) { bad++; console.warn(er); if (er instanceof AuthError) { state.uploading = ''; return handleError(er); } }
+    }
+    state.uploading = '';
+    toast(bad ? `${ok}장 올렸어요 · ${bad}장은 올리지 못했어요` : `사진 ${ok}장을 올렸어요`);
+    refresh({ force: true });
+  });
+  input.click();
 }
 
 // 글을 열면 "봤음" 표시 → 빨간 점이 사라짐 (같은 글을 동시에 여러 번 표시하지 않게)
@@ -229,6 +267,7 @@ root.addEventListener('click', async (e) => {
           if (kind === 'tourney') openTourney(null);
           if (kind === 'post') openPostSheet({ store, onDone: afterSheet });
           if (kind === 'event') openEvent(state.route === 'calendar' && state.calDay ? state.calDay : today(), null);
+          if (kind === 'photo') pickPhotos();
         });
       case 'new-post': return openPostSheet({ store, onDone: afterSheet });
       case 'edit-post': {
@@ -264,12 +303,13 @@ root.addEventListener('click', async (e) => {
         toast('댓글을 지웠어요', { action: '되돌리기', onAction: () => undo(() => store.restoreComment(gone.id, gone.version)) });
         return refresh({ force: true });
       }
-      case 'retro-status': {
+      case 'cheer': {
         const r = state.data.retros.find((x) => x.id === el.dataset.id);
         if (!r) return;
         el.disabled = true;
-        await store.setRetroStatus(r.id, r.version, el.dataset.v);
-        toast(el.dataset.v === 'done' ? '좋아졌어요! 연습 과제에서 뺐어요' : '다시 연습 과제로 올렸어요');
+        const row = await store.cheerRetro(r.id, r.version, 1);
+        const undoIt = () => undo(() => store.cheerRetro(row.id, row.version, -1));
+        toast(row.cheers >= 3 ? '3번째 좋아졌어요! 연습 과제에서 뺐어요' : `좋아졌어요 ${row.cheers}/3`, { action: '되돌리기', onAction: undoIt });
         return refresh({ force: true });
       }
       case 'del-retro': {
@@ -314,6 +354,16 @@ root.addEventListener('click', async (e) => {
       case 'board-filter':
         state.boardFilter = el.dataset.id || null;
         return render();
+      case 'add-photo': return pickPhotos();
+      case 'album-who': state.albumWho = el.dataset.v; return render();
+      case 'open-photo': {
+        const p = state.data.space;
+        const list = (state.data.photos || []).filter((x) => !state.albumWho || state.albumWho === 'all' || x.uploaded_by === state.albumWho);
+        const ordered = groupByMonth(list).flatMap((g) => g.items);
+        const at = ordered.findIndex((x) => x.id === el.dataset.id);
+        if (at >= 0) openPhotoViewer({ store, space: p, photos: ordered, index: at, onDone: afterSheet });
+        return;
+      }
       case 'add-invest': return openInvestSheet({ store, space: state.data.space, today: today(), onDone: afterSheet });
       case 'edit-invest': {
         const it = state.data.investments.find((x) => x.id === el.dataset.id);
@@ -461,6 +511,8 @@ function afterSheet(r) {
   else if (r.type === 'saving-added') toast('저축을 기록했어요');
   else if (r.type === 'post-added') { toast('글을 올렸어요'); location.hash = `#post-${r.row.id}`; }
   else if (r.type === 'post-updated') toast('수정했어요');
+  else if (r.type === 'photo-saved') toast('설명을 저장했어요');
+  else if (r.type === 'photo-deleted') toast('사진을 지웠어요');
   else if (r.type === 'invest-saved') toast('투자를 저장했어요');
   else if (r.type === 'invest-deleted') toast('투자를 지웠어요', { action: '되돌리기', onAction: () => undo(() => store.restoreInvestment(r.row.id, r.row.version)) });
   else if (r.type === 'product-saved') toast('적금·예금을 저장했어요');

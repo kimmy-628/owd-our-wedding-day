@@ -59,7 +59,7 @@ with sync_playwright() as pw:
     sp = A.evaluate("window.__app.state.data.space.couple")
     wd = datetime.date.fromisoformat(sp["wedding_date"])
     check(A.locator('[data-test="dday"]').inner_text() == f"D-{(wd - today).days:,}", f"홈 D-DAY = 한국 날짜 기준 D-{(wd - today).days:,} (폰은 LA 시간대)")
-    check(A.locator('[data-test="saved"]').inner_text() == "2,400만 원", "홈 결혼 자금 2,400만 원")
+    check(A.locator('[data-test="saved"]').inner_text() == "24백만 원", "홈 결혼 자금 24백만 원")
     A.screenshot(path=str(SHOTS / "1_home.png"))
 
     # ── 폰 B (재민) ──
@@ -150,7 +150,7 @@ with sync_playwright() as pw:
     A.locator(".sheet [data-save]").click()
     A.wait_for_selector(".sheet-wrap", state="detached")
     A.wait_for_timeout(200)
-    check(A.locator('[data-test="saved-big"]').inner_text() == "2,410만 원", "저축 100,000원 기록 → 2,410만 원")
+    check(A.locator('[data-test="saved-big"]').inner_text() == "24.1백만 원", "저축 100,000원 기록 → 24.1백만 원")
     A.locator("[data-act=goal-edit]").click()
     A.locator("[name=target]").fill("80000000")
     check(A.locator("[name=target]").input_value() == "80,000,000", "금액 칸에 콤마가 자동으로 붙음")

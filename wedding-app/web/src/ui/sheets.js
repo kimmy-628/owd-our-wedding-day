@@ -249,8 +249,8 @@ export function openSavingSheet({ store, space, today, onDone }) {
 
 /** + 버튼: 무엇을 남길까요? */
 export function openAddMenu(onPick) {
-  const items = [['expense', '₩', 'rose', '지출·수입'], ['saving', '저', 'mint', '저축'], ['tourney', '<i class="shuttle"></i>', 'sky', '대회'], ['post', '글', 'purple', '게시판 글'], ['event', '일', 'olive', '일정']];
-  const soon = [['사', 'brown', '사진', '3차']];
+  const items = [['expense', '₩', 'rose', '지출·수입'], ['saving', '저', 'mint', '저축'], ['tourney', '<i class="shuttle"></i>', 'sky', '대회'], ['post', '글', 'purple', '게시판 글'], ['event', '일', 'olive', '일정'], ['photo', '앨', 'brown', '사진']];
+  const soon = [];
   const { wrap, close } = frame(`
     <div class="sheet-head"><b>무엇을 남길까요?</b><button class="icon" data-close aria-label="닫기">×</button></div>
     <div class="addgrid">
@@ -263,6 +263,60 @@ export function openAddMenu(onPick) {
     close();
     onPick(b.dataset.pick);
   });
+  return { close, wrap };
+}
+
+/** 사진 크게 보기 — 앞뒤로 넘기기, 내가 올린 사진만 설명 고치기 · 지우기 */
+export function openPhotoViewer({ store, space, photos, index = 0, onDone }) {
+  const p = people(space);
+  let i = Math.max(0, Math.min(index, photos.length - 1));
+  let confirmDel = false;
+  const { wrap, close } = frame(`<div class="viewer" data-test="viewer"></div>`, '사진 보기');
+  wrap.querySelector('.sheet').classList.add('photo-sheet');
+  const box = wrap.querySelector('.viewer');
+  function paint() {
+    const x = photos[i];
+    const mine = x.uploaded_by === space.me;
+    const day = x.taken_on || (x.created_at || '').slice(0, 10);
+    box.innerHTML = `
+      <div class="sheet-head"><span class="small muted">${i + 1} / ${photos.length}</span><button class="icon" data-close aria-label="닫기">×</button></div>
+      <div class="pimg"><img alt="${esc(x.caption || '사진')}" data-full>
+        ${i > 0 ? '<button class="nav prev" data-go="-1" aria-label="앞 사진">‹</button>' : ''}
+        ${i < photos.length - 1 ? '<button class="nav next" data-go="1" aria-label="다음 사진">›</button>' : ''}</div>
+      <div class="row small mt"><span class="pill" style="color:${p.color(x.uploaded_by)};background:${p.color(x.uploaded_by)}1f">${esc(p.name(x.uploaded_by))}</span><span class="muted">${esc(day ? shortDate(day) : '')}</span></div>
+      ${mine ? `<label class="lab">설명 <span class="muted">(선택)</span><input class="box" data-caption maxlength="100" placeholder="예: 첫 웨딩홀 투어" value="${esc(x.caption || '')}"></label>
+        <p class="error" data-error hidden></p>
+        <div class="row gap"><button type="button" class="btn ghost danger" data-del>${confirmDel ? '정말 지울까요? 한 번 더' : '지우기'}</button><button type="button" class="btn full" data-save>설명 저장</button></div>`
+      : `${x.caption ? `<p class="mt">${esc(x.caption)}</p>` : ''}<p class="muted small">짝꿍이 올린 사진은 짝꿍만 고치거나 지울 수 있어요</p>`}`;
+    const img = box.querySelector('[data-full]');
+    store.photoUrls([x.path]).then((m) => { if (m[x.path] && photos[i] === x) img.src = m[x.path]; }).catch(() => {});
+  }
+  const go = (d) => { const n = i + d; if (n >= 0 && n < photos.length) { i = n; confirmDel = false; paint(); } };
+  wrap.addEventListener('click', async (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.go) return go(Number(t.dataset.go));
+    const x = photos[i];
+    const err = box.querySelector('[data-error]');
+    const fail = (er) => { if (err) { err.textContent = er instanceof ConflictError ? '짝꿍이 먼저 수정했어요. 닫고 다시 열어 주세요.' : (er.message || '저장하지 못했어요.'); err.hidden = false; } };
+    if (t.hasAttribute('data-save')) {
+      t.disabled = true;
+      try { const row = await store.updatePhoto(x.id, x.version, { caption: box.querySelector('[data-caption]').value }); photos[i] = row; onDone({ type: 'photo-saved', row, quiet: true }); paint(); }
+      catch (er) { t.disabled = false; fail(er); }
+    }
+    if (t.hasAttribute('data-del')) {
+      if (!confirmDel) { confirmDel = true; return paint(); }
+      t.disabled = true;
+      try { const row = await store.deletePhoto(x.id, x.version); close(); onDone({ type: 'photo-deleted', row }); }
+      catch (er) { t.disabled = false; fail(er); }
+    }
+  });
+  // 손가락으로 옆으로 밀어 넘기기
+  let sx = null;
+  box.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); });
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
+  paint();
   return { close, wrap };
 }
 

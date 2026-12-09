@@ -1,6 +1,6 @@
 // 화면 그리기 — 데이터를 받아 HTML 문자열을 돌려준다. 사용자 글자는 모두 esc().
 import { esc, josa, PAYER_COLORS, TOGETHER_COLOR, safeColor } from './html.js';
-import { formatWon, formatMan, formatNumber, splitPercent } from '../lib/money.js';
+import { formatWon, formatBaek, formatNumber, splitPercent } from '../lib/money.js';
 import { dday, daysTogether, longDate, shortDate, monthLabel, monthOf, today as seoulToday } from '../lib/dates.js';
 import { summarizeMonth, weeklyCounts, TOGETHER } from '../lib/ledger.js';
 import { computeSavings } from '../lib/savings.js';
@@ -100,9 +100,9 @@ export function home(d) {
 
   const savingsCard = s.hasGoal ? `<a class="card" href="#savings">
       <div class="row"><b>결혼 자금</b><span class="muted">${s.percent}%</span></div>
-      <div class="big-line"><span class="won" data-test="saved">${esc(formatMan(s.saved))}</span> <span class="muted">/ ${esc(formatMan(s.target))}</span></div>
+      <div class="big-line"><span class="won" data-test="saved">${esc(formatBaek(s.saved))}</span> <span class="muted">/ ${esc(formatBaek(s.target))}</span></div>
       <div class="bar"><i style="width:${Math.min(100, s.percent)}%;background:var(--mint)"></i></div>
-      ${s.perMonth ? `<div class="small mt">매달 <b>${esc(formatMan(s.perMonth))}</b>씩 모으면 딱 맞아요</div>` : ''}
+      ${s.perMonth ? `<div class="small mt">매달 <b>${esc(formatBaek(s.perMonth))}</b>씩 모으면 딱 맞아요</div>` : ''}
       <div class="muted mt2">${esc(savingsLine(s))}</div></a>`
     : `<a class="card cta" href="#savings"><b>결혼 자금 목표를 정해 볼까요?</b><span class="muted">목표를 넣으면 매달 얼마씩 모으면 되는지 알려 드려요 ›</span></a>`;
 
@@ -226,15 +226,15 @@ export function savings(d, st) {
   return `<div class="top"><h2>결혼 자금 모으기</h2><button class="link" data-act="goal-edit">목표 수정</button></div>
     <div class="card">
       <div class="muted">지금까지 모은 돈</div>
-      <div class="big" data-test="saved-big">${esc(formatMan(s.saved))}</div>
-      <div class="muted mb">목표 ${esc(formatMan(s.target))}${s.targetDate ? ` · ${esc(longDate(s.targetDate))}까지` : ''}</div>
+      <div class="big" data-test="saved-big">${esc(formatBaek(s.saved))}</div>
+      <div class="muted mb">목표 ${esc(formatBaek(s.target))}${s.targetDate ? ` · ${esc(longDate(s.targetDate))}까지` : ''}</div>
       <div class="bar fat"><i style="width:${Math.min(100, s.percent)}%;background:var(--mint)"></i></div>
-      <div class="row small mt"><span data-test="percent">${s.percent}% 왔어요</span><span class="muted">${s.done ? '목표 달성!' : `${esc(formatMan(s.remaining))} 남음`}</span></div>
+      <div class="row small mt"><span data-test="percent">${s.percent}% 왔어요</span><span class="muted">${s.done ? '목표 달성!' : `${esc(formatBaek(s.remaining))} 남음`}</span></div>
     </div>
     <div class="grid4">
       <div><span class="muted">남은 기간</span><b>${s.monthsLeft == null ? '날짜 미정' : `${s.monthsLeft}개월`}</b></div>
-      <div><span class="muted">매달 필요</span><b data-test="per-month">${s.perMonth == null ? '-' : esc(formatMan(s.perMonth))}</b></div>
-      <div><span class="muted">최근 ${s.recentMonths || 3}개월 평균</span><b>${s.recentAvg == null ? '-' : esc(formatMan(s.recentAvg))}</b></div>
+      <div><span class="muted">매달 필요</span><b data-test="per-month">${s.perMonth == null ? '-' : esc(formatBaek(s.perMonth))}</b></div>
+      <div><span class="muted">최근 ${s.recentMonths || 3}개월 평균</span><b>${s.recentAvg == null ? '-' : esc(formatBaek(s.recentAvg))}</b></div>
       <div><span class="muted">예상 도착</span><b>${s.projectedMonth ? esc(monthText(s.projectedMonth)) : '-'}</b></div>
     </div>
     ${line ? `<div class="${s.monthsEarly != null && s.monthsEarly < 0 ? 'info' : 'good'}">${esc(line)}</div>` : ''}
@@ -270,7 +270,7 @@ function productsSection(d, p) {
       </div>
       ${sum.rows.map(({ p: x, c }) => `<button class="product" data-act="edit-product" data-id="${esc(x.id)}">
         <span class="row"><b>${esc(x.name)}</b><span class="pill ${c.matured ? 'decided' : 'dpill'}" data-test="prod-dday">${c.matured ? '만기 지남' : `D-${formatNumber(c.daysLeft)}`}</span></span>
-        <span class="sub">${KINDS[x.kind]} · ${x.kind === 'installment' ? `월 ${esc(formatMan(x.amount))}` : esc(formatMan(x.amount))} · 연 ${formatRate(x.rate_bp)}${c.months ? ` · ${c.months}개월` : ''} · ${esc(ownerName(x.owner))}</span>
+        <span class="sub">${KINDS[x.kind]} · ${x.kind === 'installment' ? `월 ${esc(formatBaek(x.amount))}` : esc(formatBaek(x.amount))} · 연 ${formatRate(x.rate_bp)}${c.months ? ` · ${c.months}개월` : ''} · ${esc(ownerName(x.owner))}</span>
         <span class="bar thin"><i style="width:${c.progress}%;background:var(--mint)"></i></span>
         <span class="row small"><span>만기 ${esc(longDate(x.maturity_date))}</span><span class="muted">${c.matured ? '찾아가세요!' : `${formatNumber(c.daysLeft)}일 남음`}</span></span>
         <span class="row mt2"><span class="muted small">만기 때 받을 돈 (세후 예상)</span><b class="won">${esc(formatWon(c.total))}</b></span>
@@ -330,7 +330,7 @@ export const FONTS = [
 
 // ── 설정 ──
 /** 앱 버전 — web/sw.js 의 VERSION 과 같아야 해요 (검사로 확인) */
-export const APP_VERSION = '2.7.3';
+export const APP_VERSION = '2.8.0';
 
 export function settings(d, st, { demo, email }) {
   const p = people(d.space);
@@ -442,7 +442,7 @@ export function invited(code, expiresAt) {
   </div>`;
 }
 
-const TAB_OF = { home: 'home', ledger: 'ledger', board: 'all', post: 'all', all: 'all', savings: 'all', badminton: 'badminton', tourney: 'badminton', settings: 'all', calendar: 'calendar' };
+const TAB_OF = { home: 'home', ledger: 'ledger', board: 'all', post: 'all', all: 'all', savings: 'all', badminton: 'badminton', tourney: 'badminton', settings: 'all', calendar: 'calendar', album: 'all' };
 export function tabbar(route, unread = 0) {
   const cur = TAB_OF[route] || 'home';
   const ICON = { home: '🏠', ledger: '💰', calendar: '📅', badminton: '🏸' };

@@ -28,7 +28,7 @@ reset role;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', false);
 set role authenticated;
 select public.join_couple(:'code', '재민') \gset
-with u as (update public.retro_items set status = 'done' where id = :'rid' and version = 1 returning done_at) select pg_temp.check((select done_at is not null from u), '짝꿍도 "좋아졌어요" 로 바꿀 수 있음');
+with u as (update public.retro_items set cheers = 1 where id = :'rid' and version = 1 returning cheers, status) select pg_temp.check((select cheers = 1 and status = 'open' from u), '짝꿍이 "좋아졌어요" 1번 (아직 연습 중)');
 select pg_temp.must_fail(format($q$update public.retro_items set body = '몰래' where id = %L$q$, :'rid'), '짝꿍 회고 내용은 못 고침', '내가 쓴 회고만');
 select pg_temp.must_fail(format($q$update public.retro_items set deleted_at = now() where id = %L$q$, :'rid'), '짝꿍 회고는 못 지움', '내가 쓴 회고만');
 reset role;

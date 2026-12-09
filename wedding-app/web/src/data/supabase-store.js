@@ -1,6 +1,7 @@
 // 실제 모드 저장소 — Supabase 와 HTTP 로 직접 이야기한다 (따로 설치할 라이브러리 없음).
 // 권한·검사는 DB(supabase/migrations/0001_init.sql)가 하고, 여기서는 실패를 정확히 구분해서 알린다.
 import { ConflictError, AuthError, NetworkError, ValidationError } from './errors.js';
+import { thumbPath } from '../lib/photos.js';
 
 const SESSION_KEY = 'wedding-session-v1';
 const POLL_MS = 5000;
@@ -50,7 +51,7 @@ export class SupabaseStore {
           'Content-Type': 'application/json',
           ...headers,
         },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : (typeof Blob !== 'undefined' && body instanceof Blob) ? body : JSON.stringify(body),
       });
     } catch {
       throw new NetworkError();
@@ -285,7 +286,12 @@ export class SupabaseStore {
     const rows = await this._api('/rest/v1/retro_items', { method: 'POST', body: { couple_id: this._need(), tournament_id, kind, body: String(body || '').trim() }, headers: { Prefer: 'return=representation' } });
     return rows[0];
   }
-  async setRetroStatus(id, version, status) { return this._patch('retro_items', id, version, { status }); }
+  /** 짝꿍만 ±1 (서버 guard_retro 가 쓴 사람·한 칸씩·3번이면 끝을 확인) */
+  async cheerRetro(id, version, delta = 1) {
+    const [cur] = await this._api(`/rest/v1/retro_items?select=cheers&id=eq.${encodeURIComponent(id)}`);
+    if (!cur) throw new ConflictError(null);
+    return this._patch('retro_items', id, version, { cheers: cur.cheers + (delta < 0 ? -1 : 1) });
+  }
   async deleteRetro(id, version) { return this._patch('retro_items', id, version, { deleted_at: new Date(this.now()).toISOString() }); }
   async restoreRetro(id, version) { return this._patch('retro_items', id, version, { deleted_at: null }); }
 
@@ -302,6 +308,46 @@ export class SupabaseStore {
   async restoreEvent(id, version) { return this._patch('events', id, version, { deleted_at: null }); }
 
   // ── 정기적금 · 예금 ──
+  // ── 앨범: 사진 파일은 비공개 Storage 'photos/커플id/…', 정보는 photos 표 ──
+  async listPhotos() { return this._api('/rest/v1/photos?select=*&deleted_at=is.null&order=created_at.desc'); }
+  async addPhoto({ full, thumb, caption = '', taken_on = null, width = null, height = null }) {
+    const cid = this._need();
+    const id = (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : this._uuid();
+    const path = `${cid}/${id}.jpg`;
+    const up = (p, blob) => this._api(`/storage/v1/object/photos/${p}`, { method: 'POST', body: blob, headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'false' } });
+    await up(path, full);
+    try {
+      await up(thumbPath(path), thumb);
+      const rows = await this._api('/rest/v1/photos', { method: 'POST', headers: { Prefer: 'return=representation' },
+        body: { id, couple_id: cid, path, caption: String(caption || '').trim(), taken_on, width, height } });
+      return rows[0];
+    } catch (er) {
+      await this._removeFiles([path, thumbPath(path)]).catch(() => {});   // 반쯤 올라간 파일 치우기
+      throw er;
+    }
+  }
+  /** 경로들 → 1시간짜리 서명 주소 (비공개 사진이라 이 주소로만 보여요) */
+  async photoUrls(paths) {
+    this._urls = this._urls || new Map();
+    const now = Date.now();
+    const need = paths.filter((p) => !(this._urls.get(p) && this._urls.get(p).until > now));
+    for (let i = 0; i < need.length; i += 100) {
+      const r = await this._api('/storage/v1/object/sign/photos', { method: 'POST', body: { expiresIn: 3600, paths: need.slice(i, i + 100) } });
+      for (const x of r || []) if (x && x.signedURL && !x.error) this._urls.set(x.path, { url: `${this.url}/storage/v1${x.signedURL}`, until: now + 50 * 60 * 1000 });
+    }
+    const out = {};
+    for (const p of paths) if (this._urls.has(p)) out[p] = this._urls.get(p).url;
+    return out;
+  }
+  async updatePhoto(id, version, { caption }) { return this._patch('photos', id, version, { caption: String(caption || '').trim() }); }
+  async deletePhoto(id, version) {
+    const row = await this._patch('photos', id, version, { deleted_at: new Date(this.now()).toISOString() });
+    await this._removeFiles([row.path, thumbPath(row.path)]).catch(() => {});
+    return row;
+  }
+  _removeFiles(paths) { return this._api('/storage/v1/object/photos', { method: 'DELETE', body: { prefixes: paths } }); }
+  _uuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }); }
+
   async listInvestments() { return this._api('/rest/v1/investments?select=*&deleted_at=is.null&order=value.desc'); }
   async saveInvestment(data, version = null) {
     const body = { kind: data.kind, name: String(data.name || '').trim(), owner: data.owner, invested: data.invested, value: data.value, valued_on: data.valued_on, memo: String(data.memo || '').trim() };

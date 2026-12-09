@@ -4,6 +4,8 @@
 import { ConflictError, ValidationError } from './errors.js';
 import { checkEvent } from '../lib/calendar.js';
 import { checkInvestment } from '../lib/invest.js';
+import { blobStore } from './blob-store.js';
+import { thumbPath } from '../lib/photos.js';
 import { MAX_AMOUNT, MAX_GOAL } from '../lib/money.js';
 import { today as seoulToday, addDays, monthOf, addMonths, isDate } from '../lib/dates.js';
 import { TOPICS } from '../lib/board.js';
@@ -54,7 +56,8 @@ export class LocalStore {
   }
   _upgrade(db) {
     let changed = false;
-    for (const k of ['posts', 'comments', 'seen', 'tournaments', 'entries', 'products', 'retros', 'events', 'investments']) if (!Array.isArray(db[k])) { db[k] = []; changed = true; }
+    for (const k of ['posts', 'comments', 'seen', 'tournaments', 'entries', 'products', 'retros', 'events', 'investments', 'photos']) if (!Array.isArray(db[k])) { db[k] = []; changed = true; }
+    for (const r of db.retros) if (r.cheers == null) { r.cheers = r.status === 'done' ? 3 : 0; changed = true; }
     // 체험 모드 이름: 지민·도윤 → 민·재민 (예전 체험 데이터도)
     const rename = { '지민': '민', '도윤': '재민' };
     for (const m of db.members) if (m.user_id.startsWith('demo-') && rename[m.nickname]) { m.nickname = rename[m.nickname]; changed = true; }
@@ -95,13 +98,14 @@ export class LocalStore {
       members: DEMO_USERS.map((u) => ({ ...u, couple_id: cid })),
       categories: CATEGORIES.map(([kind, name, color], i) => ({ id: this.uuid(), couple_id: cid, kind, name, color, sort: i })),
       transactions: [], savings: [], goal: null,
-      posts: [], comments: [], seen: [], tournaments: [], entries: [], products: [], retros: [], events: [], investments: [],
+      posts: [], comments: [], seen: [], tournaments: [], entries: [], products: [], retros: [], events: [], investments: [], photos: [],
     };
     this.tab.setItem(WHO, DEMO_USERS[0].user_id);
     if (sample) this._fillSample(db, t);
     this._write(db);
   }
   async reset() {
+    await blobStore.clear().catch(() => {});
     this.storage.removeItem(KEY);
     this.tab.removeItem(WHO);
     this._emit();
@@ -291,7 +295,7 @@ export class LocalStore {
   _mine(db, list, id, version, what) {
     const row = db[list].find((x) => x.id === id);
     if (!row || row.version !== version) throw new ConflictError(row ? { ...row } : null);
-    if (row.author !== this._me(db)) throw new ValidationError(`내가 쓴 ${what}만 수정하거나 지울 수 있어요`);
+    if ((row.author ?? row.uploaded_by) !== this._me(db)) throw new ValidationError(list === 'photos' ? '내가 올린 사진만 수정하거나 지울 수 있어요' : `내가 쓴 ${what}만 수정하거나 지울 수 있어요`);
     return row;
   }
   async updatePost(id, version, patch) {
@@ -529,7 +533,7 @@ export class LocalStore {
     const b = String(body || '').trim();
     if (b.length < 1 || b.length > 200) throw new ValidationError('회고는 1~200자로 적어 주세요');
     if (!db.tournaments.some((t) => t.id === tournament_id && !t.deleted_at)) throw new ValidationError('이 대회에는 회고를 남길 수 없어요 (지워졌거나 다른 공간의 대회)');
-    const row = { id: this.uuid(), couple_id: db.couple.id, tournament_id, author, kind, body: b, status: 'open', done_at: null,
+    const row = { id: this.uuid(), couple_id: db.couple.id, tournament_id, author, kind, body: b, status: 'open', done_at: null, cheers: 0,
       created_at: at, updated_at: at, version: 1, deleted_at: null };
     db.retros.push(row);
     return row;
@@ -540,13 +544,17 @@ export class LocalStore {
     this._write(db);
     return { ...row };
   }
-  /** 개선할 점: 연습 중(open) ↔ 좋아졌어요(done) — 둘 다 바꿀 수 있음 */
-  async setRetroStatus(id, version, status) {
+  /** 개선할 점 '좋아졌어요': 쓴 사람이 아닌 짝꿍만 한 번에 ±1, 3번이면 연습 과제에서 빠짐(done) */
+  async cheerRetro(id, version, delta = 1) {
     const db = this._db();
     const row = db.retros.find((x) => x.id === id);
     if (!row || row.deleted_at || row.version !== version) throw new ConflictError(row ? { ...row } : null);
-    if (!['open', 'done'].includes(status)) throw new ValidationError('상태가 올바르지 않아요');
-    Object.assign(row, { status, done_at: status === 'done' ? this._stamp() : null, version: version + 1, updated_at: this._stamp() });
+    if (row.kind !== 'try') throw new ValidationError('좋아졌어요는 개선할 점에만 누를 수 있어요');
+    if (row.author === this._me(db)) throw new ValidationError('내가 쓴 과제는 짝꿍이 눌러 줘야 해요');
+    const cheers = (row.cheers || 0) + (delta < 0 ? -1 : 1);
+    if (cheers < 0 || cheers > 3) throw new ValidationError('좋아졌어요는 0~3번이에요');
+    const status = cheers >= 3 ? 'done' : 'open';
+    Object.assign(row, { cheers, status, done_at: status === 'done' ? (row.done_at || this._stamp()) : null, version: version + 1, updated_at: this._stamp() });
     this._write(db);
     return { ...row };
   }
@@ -630,6 +638,57 @@ export class LocalStore {
     if (!row || row.version !== version) throw new ConflictError(row ? { ...row } : null);
     Object.assign(row, { deleted_at, version: version + 1, updated_at: this._stamp() });
     this._write(db);
+    return { ...row };
+  }
+
+  // ── 앨범 (체험: 사진 파일은 이 브라우저 IndexedDB) ──
+  async listPhotos() { return this._db().photos.filter((x) => !x.deleted_at).map((x) => ({ ...x })); }
+  async addPhoto({ full, thumb, caption = '', taken_on = null, width = null, height = null }) {
+    const db = this._db();
+    const cap = String(caption || '').trim();
+    if (cap.length > 100) throw new ValidationError('설명은 100자까지예요');
+    if (!full || !thumb) throw new ValidationError('사진을 골라 주세요');
+    const id = this.uuid();
+    const path = `${db.couple.id}/${id}.jpg`;
+    await blobStore.put(path, full);
+    await blobStore.put(thumbPath(path), thumb);
+    const ts = this._stamp();
+    const row = { id, couple_id: db.couple.id, uploaded_by: this._me(db), path, caption: cap, taken_on: isDate(taken_on) ? taken_on : null,
+      width, height, created_at: ts, updated_at: ts, version: 1, deleted_at: null };
+    const fresh = this._db();   // 사진 넣는 사이 짝꿍 탭이 바꿨을 수 있어 다시 읽기
+    fresh.photos.push(row);
+    this._write(fresh);
+    return { ...row };
+  }
+  /** 경로들 → 보여 줄 주소 (이 탭에서만 쓰는 blob: 주소) */
+  async photoUrls(paths) {
+    this._urls = this._urls || new Map();
+    const out = {};
+    for (const p of paths) {
+      if (!this._urls.has(p)) {
+        const b = await blobStore.get(p).catch(() => null);
+        if (b) this._urls.set(p, URL.createObjectURL(b));
+      }
+      if (this._urls.has(p)) out[p] = this._urls.get(p);
+    }
+    return out;
+  }
+  async updatePhoto(id, version, { caption }) {
+    const db = this._db();
+    const row = this._mine(db, 'photos', id, version, '사진');
+    const cap = String(caption || '').trim();
+    if (cap.length > 100) throw new ValidationError('설명은 100자까지예요');
+    Object.assign(row, { caption: cap, version: version + 1, updated_at: this._stamp() });
+    this._write(db);
+    return { ...row };
+  }
+  async deletePhoto(id, version) {
+    const db = this._db();
+    const row = this._mine(db, 'photos', id, version, '사진');
+    Object.assign(row, { deleted_at: this._stamp(), version: version + 1, updated_at: this._stamp() });
+    this._write(db);
+    await blobStore.del(row.path).catch(() => {});
+    await blobStore.del(thumbPath(row.path)).catch(() => {});
     return { ...row };
   }
 
@@ -742,9 +801,10 @@ export class LocalStore {
         matches: [m('풀리그', '스매시클럽', [25], [20]), m('풀리그', '라이트닝', [19], [25]), m('풀리그', '콕콕', [23], [25]), m('풀리그', '드롭샷', [25], [24])] },
     ] }, 30);
     const tid = (name) => db.tournaments.find((x) => x.name === name).id;
-    const r = (name, who, kind, body, daysAgo, done = false) => {
+    const r = (name, who, kind, body, daysAgo, done = false, cheers = 0) => {
       const row = this._newRetro(db, who, { tournament_id: tid(name), kind, body }, at(daysAgo));
-      if (done) Object.assign(row, { status: 'done', done_at: at(Math.max(0, daysAgo - 3)) });
+      if (done) Object.assign(row, { status: 'done', cheers: 3, done_at: at(Math.max(0, daysAgo - 3)) });
+      else if (cheers) row.cheers = cheers;
     };
     r('가을 클럽 대항전', A, 'try', '서브 리시브를 낮게 — 띄우면 바로 스매시 맞음', 69, true);
     r('한강 클럽 오픈', A, 'good', '네트 앞 푸시가 잘 들어갔어', 8);
@@ -753,6 +813,9 @@ export class LocalStore {
     r('구청장배 생활체육 대회', A, 'bad', '4강 3세트에서 실수가 연달아 나옴', 1);
     r('구청장배 생활체육 대회', B, 'good', '로테이션 콜이 확실히 좋아졌어', 1);
     r('구청장배 생활체육 대회', A, 'try', '듀스 상황에서는 무리한 스매시 대신 클리어로 길게', 1);
+    r('구청장배 생활체육 대회', B, 'try', '리시브 후 바로 앞으로 — 네트 앞 자리 비우지 않기', 1, false, 1);
+    r('동네 클럽 풀리그', A, 'try', '헤어핀은 낮게, 라켓 면을 세워서', 29, false, 2);
+    r('동네 클럽 풀리그', B, 'try', '서브 전에 사인 맞추기', 29);
 
     // 투자 예시
     for (const [kind, name, owner, invested, value] of [['stock', 'ETF 적립 (S&P500)', 'both', 6_000_000, 6_870_000], ['stock', '삼성전자', A, 2_400_000, 2_172_000], ['coin', '비트코인', B, 1_000_000, 1_315_000]]) {

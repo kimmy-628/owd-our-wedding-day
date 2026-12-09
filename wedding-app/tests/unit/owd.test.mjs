@@ -251,15 +251,23 @@ test('연령대: 통합 부 (10·20·30대 · 10~20대 · 20대)', async () => {
   assert.equal((await A.listTournaments())[0].entries[0].age_group, '10·20·30·40·50대');
 });
 
-test('체험: 회고 — 내 회고만 지우기, 연습 중↔좋아졌어요는 둘 다, 지운 대회엔 못 남김', async () => {
+test('체험: 회고 — 내 회고만 지우기, 좋아졌어요는 짝꿍만 3번, 지운 대회엔 못 남김', async () => {
   const { A, B } = await couple();
   const r = await A.saveTournament({ name: '회고 대회', start_date: '2026-12-05', entries: [{ who: 'both', event: 'XD' }] });
   const t = await A.addRetro({ tournament_id: r.id, kind: 'try', body: ' 서브 리시브 낮게 ' });
   assert.equal(t.body, '서브 리시브 낮게');
   assert.equal(t.status, 'open');
-  const d = await B.setRetroStatus(t.id, t.version, 'done');
-  assert.equal(d.status, 'done');
+  await assert.rejects(A.cheerRetro(t.id, t.version, 1), /짝꿍이 눌러/);
+  let d = await B.cheerRetro(t.id, t.version, 1);
+  assert.deepEqual([d.cheers, d.status], [1, 'open']);
+  d = await B.cheerRetro(d.id, d.version, 1);
+  d = await B.cheerRetro(d.id, d.version, 1);
+  assert.deepEqual([d.cheers, d.status], [3, 'done']);
   assert.ok(d.done_at);
+  await assert.rejects(B.cheerRetro(d.id, d.version, 1), /0~3번/);
+  const back = await B.cheerRetro(d.id, d.version, -1);
+  assert.deepEqual([back.cheers, back.status, back.done_at], [2, 'open', null]);
+  d = await B.cheerRetro(back.id, back.version, 1);
   await assert.rejects(B.deleteRetro(t.id, d.version), /내가 쓴 회고만/);
   await assert.rejects(A.addRetro({ tournament_id: r.id, kind: 'meh', body: 'x' }), /골라 주세요/);
   await assert.rejects(A.addRetro({ tournament_id: r.id, kind: 'good', body: '   ' }), /1~200자/);

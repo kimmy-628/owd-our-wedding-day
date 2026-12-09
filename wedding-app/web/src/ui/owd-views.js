@@ -9,6 +9,7 @@ import { summarizeMonth } from '../lib/ledger.js';
 import { computeSavings } from '../lib/savings.js';
 import { monthGrid, itemsOn, upcomingEvents } from '../lib/calendar.js';
 import { monthLabel } from '../lib/dates.js';
+import { groupByMonth, thumbPath } from '../lib/photos.js';
 
 const TOPIC_CLASS = { free: 't-free', opinion: 't-op', decide: 't-decide', info: 't-info' };
 
@@ -108,6 +109,26 @@ export function calendar(d, st) {
     <div data-test="day-list">${list.length ? list.map(row).join('') : `<button type="button" class="card empty-add" data-act="add-event" data-v="${sel}">이날 일정이 없어요 · + 추가</button>`}</div>`;
 }
 
+// ── 앨범: 둘이 각자 올린 사진을 함께 ──
+export function album(d, st) {
+  const p = people(d.space);
+  const all = d.photos || [];
+  const who = st.albumWho && (st.albumWho === 'all' || p.members.some((m) => m.user_id === st.albumWho)) ? st.albumWho : 'all';
+  const list = who === 'all' ? all : all.filter((x) => x.uploaded_by === who);
+  const chip = (v, label, n) => `<button class="chip ${who === v ? 'on' : ''}" data-act="album-who" data-v="${esc(v)}">${esc(label)} <span class="muted">${n}</span></button>`;
+  const groups = groupByMonth(list);
+  return `<div class="top"><h2>앨범</h2><button class="btn small" data-act="add-photo" ${st.uploading ? 'disabled' : ''}>+ 사진</button></div>
+    <div class="chips">${chip('all', '전체', all.length)}${p.members.map((m) => chip(m.user_id, m.nickname, all.filter((x) => x.uploaded_by === m.user_id).length)).join('')}</div>
+    ${st.uploading ? `<div class="card small" data-test="uploading">${esc(st.uploading)}</div>` : ''}
+    ${list.length ? groups.map((g) => `<div class="section-title">${esc(g.label)} <span class="muted">${g.items.length}장</span></div>
+      <div class="pgrid">${g.items.map((x) => `<button class="ph" data-act="open-photo" data-id="${esc(x.id)}" aria-label="${esc(p.name(x.uploaded_by))}이 올린 사진${x.caption ? ' · ' + esc(x.caption) : ''}">
+        <img data-photo="${esc(thumbPath(x.path))}" alt="" loading="lazy">
+        <span class="by" style="background:${p.color(x.uploaded_by)}">${esc(p.name(x.uploaded_by).slice(0, 1))}</span></button>`).join('')}</div>`).join('')
+    : `<button class="card cta full-cta" data-act="add-photo" data-test="album-empty"><b>${who === 'all' ? '첫 사진을 올려 볼까요?' : '아직 올린 사진이 없어요'}</b>
+        <span class="muted">데이트·대회·준비하면서 찍은 사진을 둘이 함께 모아요. 한 번에 ${10}장까지 고를 수 있어요</span></button>`}
+    <p class="muted small center">사진은 우리 둘만 볼 수 있어요</p>`;
+}
+
 // ── 전체 ──
 export function all(d) {
   const s = computeSavings({ goal: d.space.goal, entries: d.savings, today: d.today, fallbackDate: d.space.couple.wedding_date });
@@ -125,7 +146,7 @@ export function all(d) {
     <div class="section-title">우리</div>
     <div class="grid3">
       ${tile('#board', '글', 'purple', '게시판', unread ? `새 글 ${unread}` : `글 ${d.posts.length}개`, unread ? `<span class="badge">${unread}</span>` : '')}
-      ${soon('앨', 'brown', '앨범', '3차')}
+      ${tile('#album', '앨', 'brown', '앨범', `사진 ${(d.photos || []).length}장`)}
       ${tile('#calendar', '일', 'olive', '캘린더', `이번 주 ${upcomingEvents(d.events, d.today, 6).length}개`)}
     </div>
     <div class="section-title">취미</div>
@@ -249,12 +270,22 @@ function practice(d, p) {
   const done = tries.filter((r) => r.status === 'done');
   return `<div class="card practice" data-test="practice">
     <div class="row"><b>우리의 연습 과제 <span class="muted">${open.length}개</span></b><span class="muted small">좋아진 것 ${done.length}개</span></div>
-    ${open.length ? open.slice(0, 5).map((r) => `<div class="pt">
+    <p class="muted tiny-line">짝꿍이 '좋아졌어요'를 3번 눌러 주면 목록에서 빠져요</p>
+    ${open.length ? `<div class="pt-list ${open.length > 4 ? 'scroll' : ''}" data-test="practice-list">${open.map((r) => `<div class="pt">
         <span class="t"><span>${esc(r.body)}</span><span class="muted small">${esc(tName(r.tournament_id))} · ${esc(p.name(r.author))}</span></span>
-        <button class="chip" data-act="retro-status" data-id="${esc(r.id)}" data-v="done">좋아졌어요</button></div>`).join('')
+        ${cheerButton(d, p, r)}</div>`).join('')}</div>`
       : '<p class="muted small">연습 과제를 다 해냈어요! 다음 대회 회고에서 새 과제를 남겨 보세요.</p>'}
-    ${open.length > 5 ? `<p class="muted small">외 ${open.length - 5}개는 각 대회 회고에서 볼 수 있어요</p>` : ''}
   </div>`;
+}
+
+/** '좋아졌어요' 버튼: 쓴 사람이 아닌 짝꿍만 누를 수 있고, 1·2번 누를 때마다 글자 색이 바뀌어요 */
+function cheerButton(d, p, r) {
+  const n = r.cheers || 0;
+  if (r.status === 'done') return '<span class="cheer c3">좋아졌어요 ✓</span>';
+  if (r.author === d.space.me) {
+    return `<span class="cheer c${n} mine" title="짝꿍이 눌러 줄 수 있어요" data-test="cheer-wait">짝꿍 확인 ${n}/3</span>`;
+  }
+  return `<button class="chip cheer c${n}" data-act="cheer" data-id="${esc(r.id)}" data-test="cheer">좋아졌어요 ${n}/3</button>`;
 }
 
 const RETRO_KINDS = [['good', '잘한 점'], ['bad', '부족한 점'], ['try', '개선할 점']];
@@ -266,7 +297,7 @@ function retroSection(d, p, t) {
       return `<div class="rg r-${k}"><b>${label}</b>${list.length ? list.map((r) => `<div class="ri">
           <span class="pill" style="color:${p.color(r.author)};background:${p.color(r.author)}1f">${esc(p.name(r.author))}</span>
           <span class="t ${r.status === 'done' ? 'done' : ''}">${para(r.body)}</span>
-          ${k === 'try' ? `<button class="chip ${r.status === 'done' ? 'on-mint' : ''}" data-act="retro-status" data-id="${esc(r.id)}" data-v="${r.status === 'done' ? 'open' : 'done'}">${r.status === 'done' ? '좋아졌어요' : '연습 중'}</button>` : ''}
+          ${k === 'try' ? cheerButton(d, p, r) : ''}
           ${r.author === d.space.me ? `<button class="link tiny" data-act="del-retro" data-id="${esc(r.id)}" aria-label="내 회고 지우기">지우기</button>` : ''}
         </div>`).join('') : '<p class="muted small">아직 없어요</p>'}</div>`;
     }).join('')}</div>

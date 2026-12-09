@@ -31,6 +31,28 @@ export function formatMan(n) {
   return sign + formatNumber(man) + '만' + (rest ? ' ' + formatWon(rest) : ' 원');
 }
 
+/**
+ * 결혼 자금용 백만 원 단위: 24,000,000 → "24백만 원", 24,100,000 → "24.1백만 원",
+ * 1억 이상 → "1억 2,400만 원", 100만 원 아래 → "50만 원".
+ * 줄이면서 버려지는 금액이 있으면 앞에 "약"을 붙여요 (몰래 반올림하지 않음).
+ */
+export function formatBaek(n) {
+  assertWon(n);
+  const sign = n < 0 ? '-' : '';
+  const a = Math.abs(n);
+  if (a < 1_000_000) return sign + formatMan(a);
+  if (a >= 100_000_000) {
+    const eok = Math.floor(a / 100_000_000);
+    const man = Math.floor((a % 100_000_000) / 10_000);
+    const cut = a % 10_000;
+    return (cut ? '약 ' : '') + sign + `${formatNumber(eok)}억` + (man ? ` ${formatNumber(man)}만` : '') + ' 원';
+  }
+  const tenths = Math.floor(a / 100_000);            // 0.1백만 = 10만 원 단위
+  const cut = a % 100_000;
+  const body = tenths % 10 ? `${Math.floor(tenths / 10)}.${tenths % 10}` : String(tenths / 10);
+  return (cut ? '약 ' : '') + sign + body + '백만 원';
+}
+
 /** "48,000원" / " 48 000 " / "48000" → 48000. 숫자가 아니거나 범위 밖이면 null */
 export function parseWon(text, max = MAX_AMOUNT) {
   if (text == null) return null;
