@@ -1,0 +1,44 @@
+# main 에 올라오면 OWD 앱(wedding-app/web)을 GitHub Pages 에 무료로 올려요.
+# 필요한 것 (한 번만): 저장소 Settings
+#   1) Secrets and variables → Actions → Variables 에 SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY
+#   2) Pages → Build and deployment → Source: GitHub Actions
+name: OWD 앱 올리기
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: config.js 채우기 (공개 키만)
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          OWD_SCREENSHOT_AI: ${{ vars.OWD_SCREENSHOT_AI }}
+          OWD_REQUIRE_CONFIG: '1'
+        run: node wedding-app/tools/make_config.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: wedding-app/web
+      - id: deployment
+        uses: actions/deploy-pages@v4
