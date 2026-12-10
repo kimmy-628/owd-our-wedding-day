@@ -80,3 +80,7 @@ node --test tests/ocr/ocr-read.test.mjs                   # 무료 스크린샷 
 - 지우기는 `deleted_at` 표시만. 되돌리기 가능.
 - 화면에 넣는 사용자 글자는 모두 `esc()` 를 거친다.
 - 대회는 `save_tournament()` 하나로만 저장 → 대회 · 종목 · 가계부 참가비가 한꺼번에 저장되거나 하나도 안 됨.
+
+## 실제 앱 주소
+
+GitHub Pages: https://kimmy-628.github.io/owd-our-wedding-day/ — `main` 에 올라오면 자동으로 새 버전이 올라가요 (`.github/workflows/pages.yml`).
