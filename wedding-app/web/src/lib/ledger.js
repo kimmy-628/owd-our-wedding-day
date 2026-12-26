@@ -52,3 +52,31 @@ export function weeklyCounts(transactions, todayStr) {
   }
   return counts;
 }
+
+/** "○○이 고침" 표시는 고친 뒤 하루(24시간) 동안만 */
+export const EDIT_NOTE_MS = 24 * 60 * 60 * 1000;
+export function recentlyEditedBy(t, now = Date.now()) {
+  if (!t.updated_by || t.updated_by === t.created_by || !t.updated_at) return null;
+  const at = Date.parse(t.updated_at);
+  return Number.isFinite(at) && now - at < EDIT_NOTE_MS ? t.updated_by : null;
+}
+
+/** 가계부 달력: 날짜별 지출·수입 합계 { 'YYYY-MM-DD': { expense, income } } (분류 거르기 반영) */
+export function dailyTotals(days) {
+  const out = {};
+  for (const d of days) {
+    out[d.date] = {
+      expense: sumWon(d.items.filter((t) => t.kind === 'expense'), (t) => t.amount),
+      income: sumWon(d.items.filter((t) => t.kind === 'income'), (t) => t.amount),
+    };
+  }
+  return out;
+}
+
+/** 달력 칸에 들어가는 짧은 금액: 8,000 · 3.4만 · 12만 · 120만 */
+export function shortWon(n) {
+  if (n < 10000) return n.toLocaleString('ko-KR');
+  const man = n / 10000;
+  if (man < 100) return `${(Math.floor(man * 10) / 10).toString()}만`;
+  return `${Math.floor(man).toLocaleString('ko-KR')}만`;
+}

@@ -7,7 +7,7 @@ import { TOPICS, boardList, unreadCount } from '../lib/board.js';
 import { EVENTS, RESULT, formatLabel, splitByToday, yearStats, yearsOf, entryRecord, recordText, MEDAL_EMOJI, formatScore, matchWon } from '../lib/badminton.js';
 import { summarizeMonth } from '../lib/ledger.js';
 import { computeSavings } from '../lib/savings.js';
-import { monthGrid, itemsOn, upcomingEvents } from '../lib/calendar.js';
+import { monthGrid, itemsOn, upcomingEvents, timeLabel, REPEATS } from '../lib/calendar.js';
 import { monthLabel } from '../lib/dates.js';
 import { groupByMonth, thumbPath } from '../lib/photos.js';
 
@@ -53,7 +53,7 @@ export function homeCards(d) {
     const e = soon[0];
     const n = Math.max(0, daysBetween(d.today, e.start_date));
     top += `<a class="card svc-card" href="#calendar" data-test="home-event"><span class="ico olive">일</span>
-      <span class="t"><b>다가오는 일정 · ${esc(e.title)}</b><span>${esc(whoName(p, e.who))} · ${esc(shortDate(e.start_date))}${e.at_time ? ' ' + esc(e.at_time) : ''}${soon.length > 1 ? ` 외 ${soon.length - 1}` : ''}</span></span>
+      <span class="t"><b>다가오는 일정 · ${esc(e.title)}</b><span>${esc(whoName(p, e.who))} · ${esc(shortDate(e.start_date))}${e.at_time ? ' ' + esc(timeLabel(e)) : ''}${soon.length > 1 ? ` 외 ${soon.length - 1}` : ''}</span></span>
       <span class="pill dpill">${dLabel(n)}</span></a>`;
   } else {
     top += `<a class="card svc-card cta" href="#calendar"><span class="ico olive">일</span><span class="t"><b>이번 주 일정이 없어요</b><span>캘린더에 서로 일정을 적어 두면 둘 다 볼 수 있어요</span></span><span class="go">›</span></a>`;
@@ -81,6 +81,9 @@ export function homeCards(d) {
 // ── 함께 보는 캘린더 ──
 const whoName = (p, who) => (who === 'both' ? '같이' : p.name(who));
 const whoColor = (p, who) => (who === 'both' ? TOGETHER_COLOR : p.color(who));
+/** 달력 표시: 각자는 동그라미, 같이는 같은 색 하트 */
+const HEART = `<svg class="heart" viewBox="0 0 10 9" aria-hidden="true"><path d="M5 8.6 1.1 4.9A2.4 2.4 0 0 1 5 1.8a2.4 2.4 0 0 1 3.9 3.1Z" fill="${TOGETHER_COLOR}"/></svg>`;
+const whoMark = (p, who) => (who === 'both' ? HEART : `<i class="dot" style="background:${whoColor(p, who)}"></i>`);
 export function calendar(d, st) {
   const p = people(d.space);
   const key = st.calMonth || monthOf(d.today);
@@ -88,7 +91,7 @@ export function calendar(d, st) {
   const head = ['일', '월', '화', '수', '목', '금', '토'];
   const grid = monthGrid(key).map((week) => week.map(({ date, inMonth }) => {
     const items = itemsOn(date, d.events, d.tournaments);
-    const dots = items.slice(0, 3).map((x) => x.kind === 'tourney' ? '<i class="dot tr"></i>' : `<i class="dot" style="background:${whoColor(p, x.who)}"></i>`).join('');
+    const dots = items.slice(0, 3).map((x) => x.kind === 'tourney' ? '<i class="dot tr"></i>' : whoMark(p, x.who)).join('');
     const cls = [inMonth ? '' : 'out', date === d.today ? 'today' : '', date === sel ? 'sel' : '', new Date(date + 'T00:00:00Z').getUTCDay() === 0 ? 'sun' : ''].filter(Boolean).join(' ');
     return `<button type="button" class="cday ${cls}" data-act="cal-day" data-v="${date}" aria-label="${esc(shortDate(date))} 일정 ${items.length}개">
       <span class="n">${Number(date.slice(8))}</span><span class="dots">${dots}${items.length > 3 ? '<b>+</b>' : ''}</span></button>`;
@@ -97,13 +100,13 @@ export function calendar(d, st) {
   const row = (x) => x.kind === 'tourney'
     ? `<a class="card ev" href="#tourney-${esc(x.id)}"><span class="bar" style="background:var(--sky)"></span><span class="t"><b>${esc(x.title)}</b><span class="muted small">배드민턴 대회 · 같이</span></span><span class="go">›</span></a>`
     : `<button type="button" class="card ev" data-act="edit-event" data-id="${esc(x.id)}"><span class="bar" style="background:${whoColor(p, x.who)}"></span>
-        <span class="t"><b>${esc(x.title)}</b><span class="muted small">${esc(whoName(p, x.who))}${x.at_time ? ' · ' + esc(x.at_time) : ' · 하루 종일'}${x.multi ? ` · ${esc(shortDate(x.row.start_date))}~${esc(shortDate(x.row.end_date))}` : ''}${x.row.memo ? ' · ' + esc(x.row.memo) : ''}</span></span></button>`;
-  const legend = [...p.members.map((m) => [m.nickname, p.color(m.user_id)]), ['같이', TOGETHER_COLOR]];
+        <span class="t"><b>${esc(x.title)}</b><span class="muted small">${esc(whoName(p, x.who))} · ${esc(timeLabel(x.row))}${x.multi ? ` · ${esc(shortDate(x.start))}~${esc(shortDate(x.end))}` : ''}${x.row.repeat && x.row.repeat !== 'none' ? ` · 🔁 ${esc(REPEATS[x.row.repeat] || '')}` : ''}${x.row.memo ? ' · ' + esc(x.row.memo) : ''}</span></span></button>`;
+  const legend = [...p.members.map((m) => [m.nickname, m.user_id]), ['같이', 'both']];
   return `<div class="top"><h2>캘린더</h2><button class="btn small" data-act="add-event" data-v="${sel}">+ 일정</button></div>
     <div class="card">
       <div class="row"><button class="icon" data-act="cal-month" data-step="-1" aria-label="이전 달">‹</button><b data-test="cal-month">${esc(monthLabel(key))}</b><button class="icon" data-act="cal-month" data-step="1" aria-label="다음 달">›</button></div>
       <div class="cal" data-test="calendar">${head.map((h, i) => `<span class="ch ${i === 0 ? 'sun' : ''}">${h}</span>`).join('')}${grid}</div>
-      <div class="row small wrap mt cal-legend">${legend.map(([n, c]) => `<span><i class="dot" style="background:${c}"></i>${esc(n)}</span>`).join('')}<span><i class="dot tr"></i>배드민턴 대회</span></div>
+      <div class="row small wrap mt cal-legend">${legend.map(([n, who]) => `<span>${whoMark(p, who)}${esc(n)}</span>`).join('')}<span><i class="dot tr"></i>배드민턴 대회</span></div>
     </div>
     <div class="section-title">${esc(shortDate(sel))}</div>
     <div data-test="day-list">${list.length ? list.map(row).join('') : `<button type="button" class="card empty-add" data-act="add-event" data-v="${sel}">이날 일정이 없어요 · + 추가</button>`}</div>`;

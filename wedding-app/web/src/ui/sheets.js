@@ -10,6 +10,7 @@ import { fromReading, MAX_SHOTS } from '../lib/screenshot.js';
 import { INVEST_KINDS, MAX_INVEST, MAX_VALUE, computeInvestment } from '../lib/invest.js';
 import { EVENTS, RESULT_OPTIONS, AGE_GROUPS, GRADES, ROUNDS, LEAGUE_ROUNDS, FORMATS, MAX_FEE, parseScore, formatScore, matchWon } from '../lib/badminton.js';
 import { isDate, shortDate } from '../lib/dates.js';
+import { REPEATS } from '../lib/calendar.js';
 import { ConflictError } from '../data/errors.js';
 import { people } from './views.js';
 import { local } from '../lib/safe-storage.js';
@@ -794,10 +795,18 @@ export function openProductSheet({ store, space, today, product = null, onDone }
   return { close, wrap };
 }
 
+/** '19:00' → '20:00' (23시 이후는 23:59) */
+function plusHour(t) {
+  const [h, m] = String(t || '19:00').split(':').map(Number);
+  return h >= 23 ? '23:59' : `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 /** 캘린더 일정 추가·수정 — 둘 다 고치고 지울 수 있어요 */
 export function openEventSheet({ store, space, date, event = null, onDone }) {
   const p = people(space);
-  const st = { who: event ? event.who : space.me, allDay: event ? !event.at_time : true, saving: false };
+  const st = { who: event ? event.who : space.me, allDay: event ? !event.at_time : true, repeat: (event && event.repeat) || 'none', saving: false };
+  const startT = event && event.at_time ? event.at_time : '19:00';
+  const endT = event && event.end_time ? event.end_time : plusHour(startT);
   const { wrap, close } = frame(`
     <div class="sheet-head"><b>${event ? '일정 수정' : '일정 추가'}</b><button class="icon" data-close aria-label="닫기">×</button></div>
     <label class="lab">일정<input class="box" name="title" maxlength="40" placeholder="예: 웨딩홀 상담, 야간 근무" value="${esc(event ? event.title : '')}"></label>
@@ -808,8 +817,15 @@ export function openEventSheet({ store, space, date, event = null, onDone }) {
       <label class="lab">끝 <span class="muted">(하루면 그대로)</span><input class="box" type="date" name="end" value="${esc(event ? event.end_date : date)}"></label>
     </div>
     <div class="segs mt2"><button type="button" data-allday="1">하루 종일</button><button type="button" data-allday="0">시간 정하기</button></div>
-    <label class="lab" data-timewrap>시간<input class="box" type="time" name="time" value="${esc(event && event.at_time ? event.at_time : '19:00')}"></label>
+    <div class="two" data-timewrap>
+      <label class="lab">시작 시간<input class="box" type="time" name="time" value="${esc(startT)}"></label>
+      <label class="lab">끝 시간<input class="box" type="time" name="endtime" value="${esc(endT)}"></label>
+    </div>
+    <div class="lab">반복</div>
+    <div class="segs" data-test="repeat">${Object.entries(REPEATS).map(([v, l]) => `<button type="button" data-repeat="${v}">${v === 'none' ? '한 번만' : esc(l)}</button>`).join('')}</div>
+    <label class="lab" data-untilwrap>반복 끝나는 날 <span class="muted">(비우면 계속 반복)</span><input class="box" type="date" name="until" value="${esc(event && event.repeat_until ? event.repeat_until : '')}"></label>
     <label class="lab">메모 <span class="muted">(선택)</span><input class="box" name="memo" maxlength="100" value="${esc(event ? event.memo : '')}"></label>
+    ${event && event.repeat && event.repeat !== 'none' ? '<p class="muted small">반복 일정을 고치거나 지우면 모든 회차에 함께 적용돼요.</p>' : ''}
     <p class="error" data-error hidden></p>
     <div class="row gap">${event ? '<button type="button" class="btn ghost danger" data-delete>지우기</button>' : ''}<button type="button" class="btn full" data-save>${event ? '수정 내용 저장' : '추가하기'}</button></div>
   `, event ? '일정 수정' : '일정 추가');
@@ -819,28 +835,36 @@ export function openEventSheet({ store, space, date, event = null, onDone }) {
   function paint() {
     wrap.querySelectorAll('[data-who]').forEach((b) => b.classList.toggle('on', b.dataset.who === st.who));
     wrap.querySelectorAll('[data-allday]').forEach((b) => b.classList.toggle('on', (b.dataset.allday === '1') === st.allDay));
+    wrap.querySelectorAll('[data-repeat]').forEach((b) => b.classList.toggle('on', b.dataset.repeat === st.repeat));
     $('[data-timewrap]').hidden = st.allDay;
+    $('[data-untilwrap]').hidden = st.repeat === 'none';
     $('[data-save]').disabled = st.saving;
   }
   wrap.addEventListener('change', (e) => {
     if (e.target.name === 'start') { const end = $('[name=end]'); if (!end.value || end.value < e.target.value) end.value = e.target.value; }
+    // 시작 시간을 바꾸면 끝 시간이 앞서지 않게 한 시간 뒤로 맞춰 줘요
+    if (e.target.name === 'time') { const et = $('[name=endtime]'); if (!et.value || et.value <= e.target.value) et.value = plusHour(e.target.value); }
   });
   wrap.addEventListener('click', async (e) => {
     const t = e.target.closest('button');
     if (!t) return;
     if (t.dataset.who) { st.who = t.dataset.who; paint(); }
     if (t.dataset.allday) { st.allDay = t.dataset.allday === '1'; paint(); }
+    if (t.dataset.repeat) { st.repeat = t.dataset.repeat; paint(); }
     if (t.hasAttribute('data-save')) {
       if (st.saving) return;
       const r = { who: st.who, title: $('[name=title]').value.trim(), start_date: $('[name=start]').value, end_date: $('[name=end]').value || $('[name=start]').value,
-        at_time: st.allDay ? null : $('[name=time]').value, memo: $('[name=memo]').value.trim() };
+        at_time: st.allDay ? null : $('[name=time]').value, end_time: st.allDay ? null : ($('[name=endtime]').value || null),
+        repeat: st.repeat, repeat_until: st.repeat === 'none' ? null : ($('[name=until]').value || null), memo: $('[name=memo]').value.trim() };
       if (!r.title) return showError('일정 이름을 적어 주세요.');
       if (!isDate(r.start_date)) return showError('날짜를 골라 주세요.');
       if (r.end_date < r.start_date) return showError('끝나는 날은 시작하는 날과 같거나 뒤여야 해요.');
+      if (r.at_time && r.end_time && r.end_date === r.start_date && r.end_time <= r.at_time) return showError('끝 시간은 시작 시간보다 뒤여야 해요.');
+      if (r.repeat_until && r.repeat_until < r.start_date) return showError('반복 끝나는 날은 시작하는 날과 같거나 뒤여야 해요.');
       showError('');
       st.saving = true; paint();
       try {
-        const row = await store.saveEvent(event ? { ...r, id: event.id } : r, event ? event.version : null);
+        const row = await store.saveEvent(event ? { ...r, id: event.id } : r, event ? event.version : null, event);
         close();
         onDone({ type: 'event-saved', row });
       } catch (er) {

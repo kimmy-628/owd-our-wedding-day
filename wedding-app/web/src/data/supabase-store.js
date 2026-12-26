@@ -297,12 +297,24 @@ export class SupabaseStore {
 
   // ── 함께 보는 캘린더 ──
   async listEvents() { return this._api('/rest/v1/events?select=*&deleted_at=is.null&order=start_date'); }
-  async saveEvent(data, version = null) {
+  /** 끝 시간·반복 칸은 Supabase 에 update_2.9.0.sql 을 돌린 뒤에 생겨요.
+   *  그 전에도 예전 일정은 그대로 저장되게, 새 칸은 쓸 때(또는 이미 있는 일정일 때)만 보내요. */
+  async saveEvent(data, version = null, prev = null) {
     const body = { who: data.who, title: String(data.title || '').trim(), start_date: data.start_date, end_date: data.end_date || data.start_date,
       at_time: data.at_time || null, memo: String(data.memo || '').trim() };
-    if (data.id) return this._patch('events', data.id, version, body);
-    const rows = await this._api('/rest/v1/events', { method: 'POST', body: { ...body, couple_id: this._need() }, headers: { Prefer: 'return=representation' } });
-    return rows[0];
+    const extra = { end_time: data.at_time ? (data.end_time || null) : null, repeat: data.repeat || 'none', repeat_until: data.repeat && data.repeat !== 'none' ? (data.repeat_until || null) : null };
+    const hasCols = prev && 'repeat' in prev;
+    if (hasCols || extra.end_time || extra.repeat !== 'none') Object.assign(body, extra);
+    try {
+      if (data.id) return await this._patch('events', data.id, version, body);
+      const rows = await this._api('/rest/v1/events', { method: 'POST', body: { ...body, couple_id: this._need() }, headers: { Prefer: 'return=representation' } });
+      return rows[0];
+    } catch (er) {
+      if (er instanceof ValidationError && /end_time|repeat/.test(er.message)) {
+        throw new ValidationError('끝 시간·반복을 쓰려면 Supabase SQL Editor 에서 update_2.9.0.sql 을 한 번 실행해 주세요.');
+      }
+      throw er;
+    }
   }
   async deleteEvent(id, version) { return this._patch('events', id, version, { deleted_at: new Date(this.now()).toISOString() }); }
   async restoreEvent(id, version) { return this._patch('events', id, version, { deleted_at: null }); }

@@ -2,7 +2,8 @@
 import { esc, josa, PAYER_COLORS, TOGETHER_COLOR, safeColor } from './html.js';
 import { formatWon, formatBaek, formatNumber, splitPercent } from '../lib/money.js';
 import { dday, daysTogether, longDate, shortDate, monthLabel, monthOf, today as seoulToday } from '../lib/dates.js';
-import { summarizeMonth, weeklyCounts, TOGETHER } from '../lib/ledger.js';
+import { summarizeMonth, weeklyCounts, TOGETHER, recentlyEditedBy, dailyTotals, shortWon } from '../lib/ledger.js';
+import { monthGrid } from '../lib/calendar.js';
 import { computeSavings } from '../lib/savings.js';
 import { homeCards } from './owd-views.js';
 import { KINDS, formatRate, computeProduct, summarizeProducts } from '../lib/deposits.js';
@@ -159,19 +160,44 @@ export function ledger(d, st) {
     ? donut(parts, m.expense, pct)
     : `<div class="catbar" data-test="split-bar">${parts.map((x) => `<i style="flex:${x.amount};background:${x.color}"></i>`).join('')}</div>${legend}`) + payLine;
 
-  const list = m.days.length ? m.days.map((day) => `
-    <div class="day"><span>${esc(shortDate(day.date))}</span><span>${day.net > 0 ? '+' : ''}${esc(formatWon(day.net))}</span></div>
-    ${day.items.map((t) => {
-      const cat = catOf(t.category_id);
-      const editedBy = t.updated_by && t.updated_by !== t.created_by ? ` · ${esc(p.name(t.updated_by))}${josa(p.name(t.updated_by), '이', '가')} 고침` : '';
-      return `<button class="item" data-act="edit-tx" data-id="${esc(t.id)}">
+  const now = Date.now();
+  const itemRow = (t) => {
+    const cat = catOf(t.category_id);
+    const by = recentlyEditedBy(t, now);   // 고친 뒤 하루가 지나면 "○○이 고침"은 안 보여요
+    const editedBy = by ? ` · ${esc(p.name(by))}${josa(p.name(by), '이', '가')} 고침` : '';
+    return `<button class="item" data-act="edit-tx" data-id="${esc(t.id)}">
         <span class="cat" style="background:${safeColor(cat.color)}">${esc(cat.name.slice(0, 1))}</span>
         <span class="t"><span class="title">${esc(t.memo || cat.name)}</span><span class="sub">${esc(cat.name)}${editedBy}</span></span>
         ${pill(p, t.paid_by)}
         <span class="won ${t.kind === 'income' ? 'plus' : ''}">${t.kind === 'income' ? '+' : ''}${esc(formatNumber(t.amount))}</span>
       </button>`;
-    }).join('')}`).join('')
-    : `<div class="empty">${st.filter ? '이 분류의 기록이 없어요.' : '이 달에는 기록이 없어요.'}</div>`;
+  };
+  const emptyText = st.filter ? '이 분류의 기록이 없어요.' : '이 달에는 기록이 없어요.';
+  let list;
+  if (st.ledgerView === 'calendar') {
+    // 달력으로 보기: 칸마다 그날 쓴 돈, 날짜를 누르면 그날 기록과 합계
+    const totals = dailyTotals(m.days);
+    const sel = st.ledgerDay && st.ledgerDay.slice(0, 7) === st.month ? st.ledgerDay
+      : (isThisMonth ? d.today : (m.days[0] ? m.days[0].date : `${st.month}-01`));
+    const head = ['일', '월', '화', '수', '목', '금', '토'];
+    const grid = monthGrid(st.month).map((week) => week.map(({ date, inMonth }) => {
+      const tt = inMonth ? totals[date] : null;
+      const cls = [inMonth ? '' : 'out', date === d.today ? 'today' : '', date === sel ? 'sel' : '', new Date(date + 'T00:00:00Z').getUTCDay() === 0 ? 'sun' : ''].filter(Boolean).join(' ');
+      return `<button type="button" class="cday lday ${cls}" ${inMonth ? `data-act="ledger-day" data-v="${date}"` : 'disabled'} aria-label="${esc(shortDate(date))}${tt ? ` 지출 ${tt.expense}원` : ''}">
+        <span class="n">${Number(date.slice(8))}</span>${tt && tt.expense ? `<span class="amt">${esc(shortWon(tt.expense))}</span>` : ''}${tt && tt.income ? `<span class="amt plus">+${esc(shortWon(tt.income))}</span>` : ''}</button>`;
+    }).join('')).join('');
+    const day = m.days.find((x) => x.date === sel);
+    const tt = totals[sel] || { expense: 0, income: 0 };
+    list = `<div class="card" data-test="ledger-calendar"><div class="cal">${head.map((h, i) => `<span class="ch ${i === 0 ? 'sun' : ''}">${h}</span>`).join('')}${grid}</div></div>
+      <div class="day" data-test="ledger-day-total"><span>${esc(shortDate(sel))}</span><span>지출 ${esc(formatWon(tt.expense))}${tt.income ? ` · <span class="plus">수입 +${esc(formatWon(tt.income))}</span>` : ''}</span></div>
+      ${day ? day.items.map(itemRow).join('') : `<div class="empty">${st.filter ? '이날은 이 분류의 기록이 없어요.' : '이날은 기록이 없어요.'}</div>`}`;
+  } else {
+    list = m.days.length ? m.days.map((day) => `
+    <div class="day"><span>${esc(shortDate(day.date))}</span><span>${day.net > 0 ? '+' : ''}${esc(formatWon(day.net))}</span></div>
+    ${day.items.map(itemRow).join('')}`).join('')
+      : `<div class="empty">${emptyText}</div>`;
+  }
+  const viewToggle = `<div class="row view-row"><span class="muted small">보기</span><span class="segs" data-test="ledger-view">${[['list', '목록'], ['calendar', '달력']].map(([v, l]) => `<button type="button" class="${(st.ledgerView || 'list') === v ? 'on' : ''}" data-act="ledger-view" data-v="${v}">${l}</button>`).join('')}</span></div>`;
 
   return `<div class="top"><h2>가계부</h2>
       <div class="month"><button class="icon" data-act="month" data-step="-1" aria-label="이전 달">‹</button>
@@ -187,6 +213,7 @@ export function ledger(d, st) {
       ${usedCats.map((c) => `<button class="chip ${st.filter === c.id ? 'on' : ''} ${used(c) ? '' : 'unused'}" data-act="filter" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join('')}
       <button class="chip add" data-act="add-category" aria-label="분류 추가 · 숨기기">+ 추가${hiddenN ? ` · 숨김 ${hiddenN}` : ''}</button>
     </div>
+    ${viewToggle}
     <div data-test="ledger-list">${list}</div>`;
 }
 
@@ -330,7 +357,7 @@ export const FONTS = [
 
 // ── 설정 ──
 /** 앱 버전 — web/sw.js 의 VERSION 과 같아야 해요 (검사로 확인) */
-export const APP_VERSION = '2.8.0';
+export const APP_VERSION = '2.9.0';
 
 export function settings(d, st, { demo, email }) {
   const p = people(d.space);
@@ -363,6 +390,8 @@ export function settings(d, st, { demo, email }) {
     <div class="section-title">보기</div>
     <div class="card row"><span>가계부 분류별 그래프</span>
       <span class="segs">${[['bar', '막대'], ['pie', '원형']].map(([v, l]) => `<button type="button" class="${(st.chartStyle || 'bar') === v ? 'on' : ''}" data-act="chart-style" data-v="${v}">${l}</button>`).join('')}</span></div>
+    <div class="card row"><span>가계부 기본 보기</span>
+      <span class="segs">${[['list', '목록'], ['calendar', '달력']].map(([v, l]) => `<button type="button" class="${(st.ledgerView || 'list') === v ? 'on' : ''}" data-act="ledger-view" data-v="${v}">${l}</button>`).join('')}</span></div>
     <label class="card toggle"><span>저축 화면에 '함께 모은 비율' 보이기</span>
       <input type="checkbox" data-act="toggle-contribution" ${c.show_contribution ? 'checked' : ''}></label>
     ${demo ? `<div class="section-title">체험 모드</div>

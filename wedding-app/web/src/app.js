@@ -28,6 +28,8 @@ const state = {
   param: null,
   boardFilter: null,
   chartStyle: local.getItem('owd-chart-style') === 'pie' ? 'pie' : 'bar',   // 이 폰에서 보는 방식
+  ledgerView: local.getItem('owd-ledger-view') === 'calendar' ? 'calendar' : 'list',   // 가계부: 목록 / 달력
+  ledgerDay: null,
   theme: local.getItem('owd-theme') || 'rose',
   font: local.getItem('owd-font') || 'system',
   year: null,
@@ -351,6 +353,13 @@ root.addEventListener('click', async (e) => {
         local.setItem('owd-chart-style', state.chartStyle);
         toast(state.chartStyle === 'pie' ? '분류별 지출을 원형 그래프로 볼게요' : '분류별 지출을 막대로 볼게요');
         return render();
+      case 'ledger-view':
+        state.ledgerView = el.dataset.v === 'calendar' ? 'calendar' : 'list';
+        local.setItem('owd-ledger-view', state.ledgerView);
+        return render();
+      case 'ledger-day':
+        state.ledgerDay = el.dataset.v;
+        return render();
       case 'board-filter':
         state.boardFilter = el.dataset.id || null;
         return render();
@@ -405,6 +414,7 @@ root.addEventListener('click', async (e) => {
         if (next > monthOf(today())) return;
         state.month = next;
         state.filter = null;
+        state.ledgerDay = null;
         return refresh({ force: true });
       }
       case 'filter':

@@ -117,3 +117,20 @@ test('결혼 자금 백만 원 단위', () => {
   assert.equal(formatBaek(500_000), '50만 원');
   assert.equal(formatBaek(0), '0원');
 });
+
+import { recentlyEditedBy, dailyTotals, shortWon } from '../../web/src/lib/ledger.js';
+test('"○○이 고침"은 고친 뒤 하루 동안만', () => {
+  const t = { created_by: 'a', updated_by: 'b', updated_at: '2026-12-26T10:00:00Z' };
+  assert.equal(recentlyEditedBy(t, Date.parse('2026-12-27T09:59:00Z')), 'b');
+  assert.equal(recentlyEditedBy(t, Date.parse('2026-12-27T10:00:01Z')), null);
+  assert.equal(recentlyEditedBy({ ...t, updated_by: 'a' }, Date.parse('2026-12-26T11:00:00Z')), null);
+  assert.equal(recentlyEditedBy({ ...t, updated_by: null }), null);
+});
+test('가계부 달력: 날짜별 합계와 짧은 금액', () => {
+  const days = [{ date: '2026-12-24', items: [{ kind: 'expense', amount: 11000 }, { kind: 'expense', amount: 59001 }, { kind: 'income', amount: 24000 }] }];
+  assert.deepEqual(dailyTotals(days), { '2026-12-24': { expense: 70001, income: 24000 } });
+  assert.equal(shortWon(8000), '8,000');
+  assert.equal(shortWon(70001), '7만');
+  assert.equal(shortWon(107400), '10.7만');
+  assert.equal(shortWon(1234567), '123만');
+});

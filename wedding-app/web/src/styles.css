@@ -367,6 +367,15 @@ textarea.box { resize:vertical; }
 .dot { display:inline-block; width:6px; height:6px; border-radius:50%; }
 .dot.tr { background:none; box-shadow:inset 0 0 0 1.5px var(--mint); }
 .cal-legend span { display:inline-flex; align-items:center; gap:4px; margin-right:10px; }
+.heart { display:inline-block; width:8px; height:7px; flex:none; }
+.cal-legend .heart { width:10px; height:9px; }
+/* 가계부 달력 보기: 칸마다 그날 쓴 돈 */
+.view-row { margin:4px 2px 2px; }
+.cday.lday { min-height:52px; gap:1px; }
+.cday.lday:disabled { cursor:default; }
+.cday .amt { font-size:9.5px; line-height:1.15; color:var(--rose); font-weight:700; letter-spacing:-.3px; max-width:100%; overflow:hidden; text-overflow:clip; white-space:nowrap; }
+.cday .amt.plus { color:#2c8a6d; }
+.day .plus { color:#2c8a6d; }
 .card.ev { display:flex; align-items:center; gap:10px; width:100%; text-align:left; border:0; font:inherit; color:var(--ink); cursor:pointer; margin-bottom:8px; }
 .card.ev .bar { width:4px; align-self:stretch; border-radius:4px; flex:none; }
 .card.ev .t { display:flex; flex-direction:column; gap:2px; flex:1; min-width:0; }
